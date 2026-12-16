@@ -345,3 +345,27 @@ def test_a_log_sealed_late_has_its_own_verdict(tmp_path, capsys):
     changed = recent[:7] + [(recent[7][0], recent[7][1], b"forged")] + recent[8:] + [straggler]
     path.write_bytes(_mcap_bytes(changed, use_chunking=False))
     assert main(["verify", str(path), "--out-dir", str(folder)]) == 1
+
+
+def test_the_recorded_file_is_synced_before_each_head_is_signed(tmp_path, monkeypatch):
+    import veriseal.tail as tail_module
+
+    path, folder = tmp_path / "log.mcap", tmp_path / "sealed"
+    recent = _messages(seconds=3, start_ns=time.time_ns() - 5 * SECOND)
+    path.write_bytes(_mcap_bytes(recent, use_chunking=False))
+    synced: list[int] = []
+    real_fsync = tail_module.os.fsync
+
+    def fsync(fd: int) -> None:
+        synced.append(fd)
+        real_fsync(fd)
+
+    monkeypatch.setattr(tail_module.os, "fsync", fsync)
+    assert (
+        main(["seal", str(path), "--out-dir", str(folder), "--max-seconds", "60", "--poll-ms", "5"])
+        == 0
+    )
+    heads = (folder / "heads.jsonl").read_bytes().count(b"\n")
+    stats = __import__("json").loads((folder / "stats.json").read_text())
+    assert sum(stats["file_syncs"].values()) == heads
+    assert len(synced) >= heads  # every head file write is synced as well

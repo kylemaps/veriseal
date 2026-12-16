@@ -90,6 +90,21 @@ class McapTail:
             self._file.close()
             self._file = None
 
+    def sync(self) -> bool:
+        """Ask the system to write the file to disk. Returns False where it can't.
+
+        A head must not cover messages a power loss could still take out of the file, so the
+        sealer calls this before signing each head. Linux and macOS flush a file through a
+        read-only handle; Windows doesn't, and there this returns False.
+        """
+        if self._file is None:
+            return True
+        try:
+            os.fsync(self._file.fileno())
+        except OSError:
+            return False
+        return True
+
     def poll(self) -> list[Message]:
         """Return the messages the recorder has finished writing since the last call."""
         if self.done:
@@ -195,6 +210,10 @@ class SplitTail:
     def close(self) -> None:
         self._tail.close()
 
+    def sync(self) -> bool:
+        """Write the file being read to disk; see :meth:`McapTail.sync`."""
+        return self._tail.sync()
+
     def poll(self) -> list[Message]:
         """Return the messages the recorder has finished writing since the last call."""
         if self.done:
@@ -212,6 +231,7 @@ class SplitTail:
                 break
             self._bytes += self._tail.bytes_read
             self._chunks += self._tail.chunks
+            self._tail.sync()  # its messages may still sit in an open epoch
             self._tail.close()
             self._tail = McapTail(following)
             self._ended_at = None
@@ -349,6 +369,8 @@ def _seal(args: argparse.Namespace) -> int:
 
     out: Path = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
+    if not args.task:
+        args.task = f"run-{os.urandom(6).hex()}"
     epoch_ns = int(args.epoch_seconds * SECOND)
     key_count = int(args.max_seconds / args.epoch_seconds) + 2
     identity = load_private_pem(args.identity) if args.identity else generate_key()
@@ -398,10 +420,18 @@ def _seal(args: argparse.Namespace) -> int:
             leaves.write(b"".join(batch))
             leaves.flush()
 
+        tail = SplitTail(args.log, wait_s=args.split_wait_seconds)
+        syncs = {"done": 0, "failed": 0}
+
+        def sign(epoch: int, message: bytes) -> bytes:
+            # The head covers messages read from the recorder's file: make them durable first.
+            syncs["done" if tail.sync() else "failed"] += 1
+            return keys.sign_only(epoch, message)
+
         sealer = StreamSealer(
             args.task,
             epoch_ns,
-            keys.sign_only,
+            sign,
             start_hash(record),
             persist=persist,
             erase=keys.erase,
@@ -409,7 +439,6 @@ def _seal(args: argparse.Namespace) -> int:
             reorder_ns=int(args.reorder_ms * 1_000_000),
             grace_ns=int(args.grace_seconds * SECOND),
         )
-        tail = SplitTail(args.log, wait_s=args.split_wait_seconds)
         print(f"ready: sealing {args.log}", flush=True)
         try:
             stats = seal_growing_log(
@@ -426,6 +455,7 @@ def _seal(args: argparse.Namespace) -> int:
             if log:
                 log.close()
     summary = stats.summary()
+    summary["file_syncs"] = syncs
     summary["config"] = {
         "epoch_s": args.epoch_seconds,
         "grace_s": args.grace_seconds,
@@ -544,7 +574,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         help="how long to wait for the recorder's next file after one ends",
     )
     seal.add_argument("--max-seconds", type=float, default=7200.0, help="longest task to expect")
-    seal.add_argument("--task", default="dry-run")
+    seal.add_argument("--task", help="task id; omit for a fresh one, so runs can share one witness")
     seal.add_argument("--executor", default="dry-run")
     seal.add_argument("--block-hash", default="00" * 32)
     seal.add_argument("--identity", type=Path, help="robot identity key; omit for a new one")
