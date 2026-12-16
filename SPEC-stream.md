@@ -57,7 +57,7 @@ A start record ties a task to an identity key and to one chain of epoch keys.
 | Field | Type | Meaning |
 |---|---|---|
 | `schema` | string | `"veriseal-start-v0"` |
-| `task_id` | string | The task this recording belongs to |
+| `task_id` | string | The task this recording belongs to. SHOULD be unique across every chain and contract the identity key is used with, for example by including both |
 | `executor` | string | Who carries the task out |
 | `segment` | integer | 0 for the first stretch of recording, then 1, 2, ... after each restart |
 | `epoch_ns` | integer | Epoch length in nanoseconds, above zero |
@@ -65,6 +65,7 @@ A start record ties a task to an identity key and to one chain of epoch keys.
 | `key_commitment` | string | Section 3 |
 | `alg` | string | Signature algorithm of the identity key. Only `"Ed25519"` is defined |
 | `kid` | string | `hex(SHA-256(identity public key, 32 raw bytes))` |
+| `prev_segment` | string | Segment 0: 64 zeros. Every later segment: the head hash of the previous segment's last head |
 | `signature` | string | Identity key's signature over `"veriseal-start-v0" || 0x00 || canonical_json(record without "signature")` |
 
 ```
@@ -72,6 +73,10 @@ start_hash = hex(SHA-256(canonical_json(record including "signature")))
 ```
 
 The start hash MUST be published somewhere the recorder cannot later change, such as a ledger or a witness, before recording starts. Until it is, whoever controls the recorder can replace the whole key chain.
+
+The place it is published MUST keep the first start record for each (`task_id`, `executor`, `segment`) and refuse any other, and a verifier MUST use only that first one. Otherwise whoever holds the identity key could publish a second start record for a segment and submit a different log under it.
+
+The identity key is the one long-lived secret on the robot. It SHOULD be held in hardware that cannot export it. It MUST NOT also sign `veriseal-manifest-v1` seals, which carry no domain prefix.
 
 ## 5. Heads
 
@@ -93,7 +98,7 @@ A recorder SHOULD wait long enough before signing an epoch that late messages ar
 | `task_id` | string | As in the start record |
 | `start` | string | The start hash of this segment |
 | `epoch` | integer | 0, 1, 2, ... with no gaps |
-| `origin_ns` | integer | Section 5.1. The same in every head of a segment. `null` only while no message has been sealed |
+| `origin_ns` | integer | Section 5.1. The same in every head of a segment. `null` only in a segment that holds no messages at all |
 | `epoch_ns` | integer | As in the start record |
 | `tree_size` | integer | Messages sealed up to the end of this epoch |
 | `root` | string | Merkle root over those messages' leaf hashes, in tree order |
@@ -106,7 +111,9 @@ A recorder SHOULD wait long enough before signing an epoch that late messages ar
 head_hash = hex(SHA-256(canonical_json(head including "signature")))
 ```
 
-A recorder MUST save a head durably before it erases that epoch's key.
+A recorder MUST save a head durably before it erases that epoch's key. Before signing a head, it MUST make the log file durable up to the messages the head covers (for example with `fsync`). Otherwise a power loss can leave a saved head covering messages the file lost, and an honest recording fails.
+
+Heads are stored one per line, each ending in a newline. A verifier MUST ignore a last line without a newline: it was cut off before it was finished, and the segment is then interrupted.
 
 ## 6. Verifying one segment
 
@@ -145,12 +152,14 @@ A recorder that paused for longer than it waits before signing produces LATE as 
 
 ## 7. Segments and tasks
 
-A recording can stop and restart, for example after a power loss. Each stretch is a **segment** with its own start record, numbered from 0, and its own key chain. No secret has to survive a restart.
+A recording can stop and restart, for example after a power loss. Each stretch is a **segment** with its own start record, numbered from 0, and its own key chain, so no epoch secret has to survive a restart. The identity key does (section 4).
+
+Each restart names the head hash of the last head saved before it, in `prev_segment`. A restart therefore can't be prepared before the recording it follows has ended.
 
 A task verifies when:
 
 1. The start hashes published for the task match the segments submitted, in number and order.
-2. Each start record has a known `schema` and `alg`, names the expected task and `block_hash`, carries its position as `segment`, has a `kid` that matches the identity key, has a `key_commitment` that matches the public keys supplied, and is signed by the identity key.
+2. Each start record has a known `schema` and `alg`, names the expected task and `block_hash`, carries its position as `segment`, names in `prev_segment` the last head of the segment before it (64 zeros for segment 0), has a `kid` that matches the identity key, has a `key_commitment` that matches the public keys supplied, and is signed by the identity key.
 3. Each segment verifies as in section 6. Only the last needs a final head. An earlier segment without one is reported as **interrupted**, with the number of unprotected messages.
 4. A segment with a final head is not followed by another.
 5. Segments do not overlap in time, beyond the limit of section 6.1. The gap before each restart is reported.
@@ -176,9 +185,10 @@ A witness MUST NOT return a receipt before the record is on durable storage.
 ### 8.2 Rules
 
 - A start record is accepted when its `key_commitment` matches the public keys sent with it.
+- The witness keeps the first start record for each (`task_id`, `executor`, `segment`). A different one for the same segment MUST be refused and kept as a **conflict**.
 - A head is accepted when its start record is known and its signature checks against the committed key for its epoch.
 - The witness keeps the first head it accepts for an epoch. A different head for the same epoch MUST be refused and kept as a **conflict**: two signed versions of one epoch are evidence of tampering.
-- A head older than the newest one held MUST be refused, and so MUST any head after a final one.
+- A head older than the newest one held MUST be refused, but the witness keeps it if it holds no head for that epoch, and it counts as witnessed (section 8.4). Any head after a final one MUST be refused.
 - Sending a head again returns the same receipt.
 
 Because each head carries the hash of the one before, a recorder only ever needs to send its newest head. After a lost link, one head covers the whole gap.
@@ -203,7 +213,7 @@ Every head the witness holds for a task MUST appear, unchanged, among the heads 
 
 Two intervals describe what someone who takes over the recorder at time `T` can still do. Both are measured back from `T`.
 
-- **Change unnoticed.** With epoch keys: back to the end of the last epoch whose head was signed before `T`. This is at most one epoch plus the time the recorder waits before signing. With one long-lived key instead: back to the last head that reached a witness.
+- **Change unnoticed.** With epoch keys: back to the end of the last epoch whose head was signed before `T`. This is at most one epoch plus the delay from the epoch's end to its head being signed. An epoch closes once a later message arrives, so with a recorder that writes each message promptly that delay is a fraction of a second; when the recorder stalls, it grows to the sealer's timer (6 s in the reference sealer). With one long-lived key instead: back to the last head that reached a witness.
 - **Remove.** Back to the last head that reached a witness before `T`, whichever kind of key is used. A removal shows as an interruption.
 
 Before the start hash is published, both windows cover the whole recording. `bench/window.py` measures both for a given link and sending interval.
@@ -218,7 +228,7 @@ Before the start hash is published, both windows cover the whole recording. `ben
 | `keys.json` | `{"identity": PEM public key, "public_keys": [hex, ...]}` |
 | `heads.jsonl` | One head per line, canonical JSON |
 | `leaves.bin` | The 32-byte leaf hashes in tree order. Lets a verifier name the first message that differs. A leaf hash can confirm a guess at a message's content, so handle this file with the same care as the log |
-| `stats.json` | Counts and delays of the run. Not part of the seal |
+| `stats.json` | Counts and delays of the run, including how many times the log file was synced before a head. Not part of the seal |
 | `deliveries.jsonl` | One line per head closed and per attempt to send one. Not part of the seal |
 
 `python -m veriseal.tail verify LOG --out-dir DIR` exits `0` for OK, `2` for LATE and `1` for FAILED. It trusts the identity key and start record found in `DIR`. A real check takes both from where they were published.
@@ -226,6 +236,9 @@ Before the start hash is published, both windows cover the whole recording. `ben
 ## 11. Not yet specified
 
 - A signed summary that ties all segments of a task and the log files' digests together. The code has a draft under `"veriseal-manifest-v2-draft"`.
-- More than one witness, and how a verifier weighs them.
+- More than one witness, and how a verifier weighs them; a witness's own signed log.
+- Checking a witness's receipt times against the epochs they cover.
+- Committing the late-message limit in the start record, so every verifier applies the same one.
+- A signed handover to a new segment when a long recording runs out of keys.
 - Identity keys held in hardware, and other signature algorithms.
 - Hiding message content from someone who holds only the leaf hashes.

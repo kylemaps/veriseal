@@ -13,6 +13,7 @@ from veriseal.stream import (
     StreamSealer,
     begin_segment,
     check_manifest,
+    last_head_hash,
     proof_hash,
     public_key_of,
     read_leaves,
@@ -34,8 +35,10 @@ def _log(count: int = 100, start_ns: int = 0) -> list[tuple[str, int, bytes]]:
     return [(f"/t{i % 3}", start_ns + i * 100_000_000, i.to_bytes(4, "big")) for i in range(count)]
 
 
-def _one_segment(tmp_path: Path, identity, messages, task=TASK, block=BLOCK, index=0) -> Segment:
-    keys, record = begin_segment(task, ROBOT, KEYS, SECOND, block, identity, index)
+def _one_segment(
+    tmp_path: Path, identity, messages, task=TASK, block=BLOCK, index=0, prev=None
+) -> Segment:
+    keys, record = begin_segment(task, ROBOT, KEYS, SECOND, block, identity, index, _after(prev))
     public_keys = keys.public_keys
     heads_path = tmp_path / f"heads-{index}"
     heads = seal_stream(
@@ -44,15 +47,20 @@ def _one_segment(tmp_path: Path, identity, messages, task=TASK, block=BLOCK, ind
     return Segment(record, public_keys, heads, messages, read_leaves(tmp_path / f"l{index}"))
 
 
-def _interrupted_segment(identity, messages, cut_at: int, index=0) -> Segment:
+def _interrupted_segment(identity, messages, cut_at: int, index=0, prev=None) -> Segment:
     """Record until the power goes at message *cut_at*, so no final head is ever written."""
-    keys, record = begin_segment(TASK, ROBOT, KEYS, SECOND, BLOCK, identity, index)
+    keys, record = begin_segment(TASK, ROBOT, KEYS, SECOND, BLOCK, identity, index, _after(prev))
     public_keys = keys.public_keys
     sealer = StreamSealer(TASK, SECOND, keys.sign, start_hash(record))
     heads = []
     for topic, log_time, payload in messages[:cut_at]:
         heads += sealer.add(topic, log_time, payload)[1]
     return Segment(record, public_keys, heads, messages[:cut_at])
+
+
+def _after(prev) -> str:
+    """The start record of a restart names the last head of the segment before it."""
+    return last_head_hash(prev.heads) if prev is not None else "00" * 32
 
 
 @pytest.fixture
@@ -136,7 +144,7 @@ def test_heads_cannot_move_between_segments(tmp_path: Path, identity):
 def test_power_cut_restart_passes_and_shows_the_gap(tmp_path: Path, identity):
     messages = _log()
     before = _interrupted_segment(identity, messages, 55)
-    after = _one_segment(tmp_path, identity, messages[55:], index=1)
+    after = _one_segment(tmp_path, identity, messages[55:], index=1, prev=before)
     result = _verify([before, after], identity)
     assert result.ok
     assert result.interrupted == (0,)
@@ -146,7 +154,7 @@ def test_power_cut_restart_passes_and_shows_the_gap(tmp_path: Path, identity):
 def test_power_cut_before_the_first_head_is_reported(tmp_path: Path, identity):
     messages = _log()
     before = _interrupted_segment(identity, messages, 5)
-    after = _one_segment(tmp_path, identity, messages[5:], index=1)
+    after = _one_segment(tmp_path, identity, messages[5:], index=1, prev=before)
     result = _verify([before, after], identity)
     assert (result.ok, result.interrupted, result.unprotected_messages) == (True, (0,), 5)
 
@@ -157,7 +165,7 @@ def test_a_change_before_the_power_cut_is_caught(tmp_path: Path, identity):
     changed = list(before.messages)
     changed[25] = (changed[25][0], changed[25][1], b"forged")
     before.messages = changed
-    after = _one_segment(tmp_path, identity, messages[55:], index=1)
+    after = _one_segment(tmp_path, identity, messages[55:], index=1, prev=before)
     result = _verify([before, after], identity)
     assert (result.ok, result.segment, result.epoch) == (False, 0, 2)
 
@@ -165,7 +173,7 @@ def test_a_change_before_the_power_cut_is_caught(tmp_path: Path, identity):
 def test_a_segment_cannot_be_dropped(tmp_path: Path, identity):
     messages = _log()
     before = _interrupted_segment(identity, messages, 55)
-    after = _one_segment(tmp_path, identity, messages[55:], index=1)
+    after = _one_segment(tmp_path, identity, messages[55:], index=1, prev=before)
     published = [start_hash(before.start), start_hash(after.start)]
     result = _verify([after], identity, published)
     assert (result.ok, result.reason) == (
@@ -177,7 +185,7 @@ def test_a_segment_cannot_be_dropped(tmp_path: Path, identity):
 def test_segments_cannot_be_reordered(tmp_path: Path, identity):
     messages = _log()
     before = _interrupted_segment(identity, messages, 55)
-    after = _one_segment(tmp_path, identity, messages[55:], index=1)
+    after = _one_segment(tmp_path, identity, messages[55:], index=1, prev=before)
     result = _verify([after, before], identity)
     assert (result.ok, result.reason) == (False, "segments are out of order")
 
@@ -190,7 +198,7 @@ def test_the_last_segment_must_finish(identity):
 def test_a_finished_segment_cannot_be_continued(tmp_path: Path, identity):
     messages = _log()
     first = _one_segment(tmp_path, identity, messages[:50])
-    second = _one_segment(tmp_path, identity, messages[50:], index=1)
+    second = _one_segment(tmp_path, identity, messages[50:], index=1, prev=first)
     result = _verify([first, second], identity)
     assert (result.ok, result.reason) == (False, "recording continued after a final head")
 
@@ -200,7 +208,7 @@ def test_faked_power_cut_keeps_the_past_but_shows_the_gap(tmp_path: Path, identi
     messages = _log()
     before = _interrupted_segment(identity, messages, 51)
     fake = [(topic, time_ns, b"fabricated") for topic, time_ns, _ in messages[51:]]
-    after = _one_segment(tmp_path, identity, fake, index=1)
+    after = _one_segment(tmp_path, identity, fake, index=1, prev=before)
     result = _verify([before, after], identity)
     assert result.ok
     assert result.interrupted == (0,)
@@ -249,3 +257,23 @@ def test_edited_manifest_fails(tmp_path: Path, identity):
     resigned_hash = proof_hash(edited)
     result = check_manifest(edited, public_key_of(identity), resigned_hash)
     assert (result.ok, result.reason) == (False, "bad manifest signature")
+
+
+def test_a_restart_must_follow_the_segment_before_it(tmp_path: Path, identity):
+    messages = _log()
+    before = _interrupted_segment(identity, messages, 55)
+    prepared = _one_segment(tmp_path, identity, messages[55:], index=1)  # names no segment
+    result = _verify([before, prepared], identity)
+    assert (result.ok, result.reason, result.segment) == (
+        False,
+        "start record does not follow the previous segment",
+        1,
+    )
+
+
+def test_an_unfinished_last_line_of_heads_is_left_out(tmp_path: Path):
+    from veriseal.stream import read_heads
+
+    path = tmp_path / "heads.jsonl"
+    path.write_bytes(b'{"epoch":0}\n{"epoch":1}\n{"epo')
+    assert read_heads(path) == [{"epoch": 0}, {"epoch": 1}]

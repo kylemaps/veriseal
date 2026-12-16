@@ -44,6 +44,7 @@ from veriseal.stream import (
     StreamSealer,
     begin_segment,
     key_signer,
+    last_head_hash,
     make_start_record,
     public_key_of,
     start_hash,
@@ -157,9 +158,11 @@ def _feed(sealer: StreamSealer, messages: list[Message]) -> list[dict]:
     return heads
 
 
-def _new_chain(scenario: Scenario, identity, task: str, block: str, segment: int = 0):
+def _new_chain(
+    scenario: Scenario, identity, task: str, block: str, segment: int = 0, prev: str = "00" * 32
+):
     keys, record = begin_segment(
-        task, ROBOT, scenario.key_count, scenario.epoch_ns, block, identity, segment
+        task, ROBOT, scenario.key_count, scenario.epoch_ns, block, identity, segment, prev
     )
     return keys, record, keys.public_keys, keys.sign
 
@@ -249,7 +252,9 @@ def fake_power_cut(run: Run, target: list[Message]) -> tuple[list[Segment], list
     first = _first_change(run, target)
     kept = [head for head in run.heads if head["tree_size"] <= first]
     before = Segment(run.start, run.public_keys, kept, target[:first])
-    _, record, public_keys, signer = _new_chain(run.scenario, run.identity, TASK, BLOCK, segment=1)
+    _, record, public_keys, signer = _new_chain(
+        run.scenario, run.identity, TASK, BLOCK, segment=1, prev=last_head_hash(kept)
+    )
     sealer = StreamSealer(TASK, run.scenario.epoch_ns, signer, start_hash(record))
     heads = _feed(sealer, target[first:]) + sealer.finish()
     after = Segment(record, public_keys, heads, target[first:])

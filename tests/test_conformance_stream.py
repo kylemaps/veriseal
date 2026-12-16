@@ -48,7 +48,12 @@ def test_the_seal_files_are_reproducible(tmp_path: Path):
 @pytest.mark.parametrize(
     ("file", "change", "reason"),
     [
-        ("start.json", (b'"segment":0', b'"segment":1'), "bad start record signature"),
+        (
+            "start.json",
+            (b'"segment":0', b'"segment":1'),
+            "a single segment must be segment 0, following nothing",
+        ),
+        ("start.json", (b'"epoch_ns":1000000000', b'"epoch_ns":1000000001'), None),
         ("keys.json", (b'"public_keys": [\n  "', b'"public_keys": [\n  "00'), None),
         ("heads.jsonl", (b'"tree_size":10', b'"tree_size":11'), "head 0 has a bad signature"),
     ],

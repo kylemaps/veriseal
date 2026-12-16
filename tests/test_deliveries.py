@@ -179,7 +179,7 @@ def test_heads_that_arrive_together_share_syncs(tmp_path, monkeypatch):
     monkeypatch.setattr(witness_module.os, "fsync", slow)
     key, store = generate_key(), tmp_path / "store.jsonl"
     witness = Witness(key, store)
-    recordings = [Recording() for _ in range(6)]
+    recordings = [Recording(task=f"task-{robot}") for robot in range(6)]
     for recording in recordings:
         witness.register(recording.start, recording.public_keys)
     before = len(calls)

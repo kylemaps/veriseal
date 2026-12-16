@@ -9,7 +9,11 @@ head: after an outage one send covers the whole gap, and the robot needs no grow
 The witness checks each head against the keys committed in the start record, so nobody else can
 fill its store with junk. It keeps the first head it sees for an epoch. A second, different head
 for that epoch is refused and kept as a conflict, because two signed versions of the same epoch
-are evidence of tampering.
+are evidence of tampering. The same holds for start records: the first one for a task's segment
+is kept, and a different one for that segment is refused and kept as a conflict.
+
+A head older than the newest one held is refused but still kept, so it counts as witnessed: a
+submission must then contain it unchanged.
 """
 
 from __future__ import annotations
@@ -90,6 +94,7 @@ class Witness:
         self._heads: dict[str, dict[int, dict]] = {}
         self._receipts: dict[str, dict] = {}
         self._places: dict[str, int] = {}  # receipt hash: its line in the store
+        self._slots: dict[tuple, str] = {}  # (task, executor, segment): first start hash
         self._written = self._synced = 0
         self._store: BinaryIO | None = None
         self.conflicts: list[dict] = []
@@ -110,10 +115,16 @@ class Witness:
             self._keys[start] = [bytes.fromhex(key) for key in event["public_keys"]]
             self._heads[start] = {}
             self._receipts[start] = event["receipt"]
+            self._slots.setdefault(_slot(event["record"]), start)
         elif event["kind"] == "head":
             head = event["head"]
             self._heads[head["start"]][head["epoch"]] = head
             self._receipts[event["receipt"]["hash"]] = event["receipt"]
+        elif event["kind"] == "stale":
+            head = event["head"]
+            self._heads[head["start"]].setdefault(head["epoch"], head)
+        elif event["kind"] == "start_conflict":
+            self.conflicts.append(event["record"])
         else:
             self.conflicts.append(event["head"])
 
@@ -165,6 +176,16 @@ class Witness:
             raise Rejected("public keys do not match the start record")
         digest = start_hash(record)
         with self._lock:
+            held = self._slots.get(_slot(record))
+            if held is not None and held != digest:
+                place = self._keep({"kind": "start_conflict", "record": record})
+                conflict = True
+            else:
+                conflict = False
+        if conflict:
+            self._sync(place)
+            raise Rejected("a different start record is held for this segment")
+        with self._lock:
             if digest not in self._receipts:
                 receipt = self._receipt(digest, None)
                 keys = [key.hex() for key in public_keys]
@@ -191,7 +212,7 @@ class Witness:
         """Accept a head that is newer than any held for its start record."""
         start = head.get("start")
         receipt: dict = {}
-        conflict = False
+        conflict = stale = False
         with self._lock:
             if start not in self._keys:
                 raise Rejected("unknown start record")
@@ -201,12 +222,14 @@ class Witness:
             held = self._heads[start]
             if digest in self._receipts:
                 receipt, place = self._receipts[digest], self._places.get(digest, 0)
+            elif head["epoch"] in held and head_hash(held[head["epoch"]]) == digest:
+                place, stale = 0, True  # an older head sent again: already kept
             elif head["epoch"] in held:
                 place, conflict = self._keep({"kind": "conflict", "head": head}), True
+            elif head["epoch"] < max(held, default=-1):
+                place, stale = self._keep({"kind": "stale", "head": head}), True
             else:
                 newest = max(held, default=-1)
-                if head["epoch"] < newest:
-                    raise Rejected("a newer head is already held")
                 if newest >= 0 and held[newest]["final"]:
                     raise Rejected("this recording already has a final head")
                 receipt = self._receipt(digest, head["epoch"])
@@ -215,6 +238,8 @@ class Witness:
         self._sync(place)
         if conflict:
             raise Rejected("a different head is held for this epoch")
+        if stale:
+            raise Rejected("a newer head is already held")
         return receipt
 
     def heads(self, start: str) -> list[dict]:
@@ -224,6 +249,10 @@ class Witness:
             heads, place = [held[epoch] for epoch in sorted(held)], self._written
         self._sync(place)
         return heads
+
+
+def _slot(record: dict) -> tuple:
+    return (record.get("task_id"), record.get("executor"), record.get("segment"))
 
 
 def check_witnessed(segments: list[Segment], witnessed: list[dict]) -> StreamResult:

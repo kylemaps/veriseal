@@ -83,6 +83,8 @@ def check_start(start: dict, identity_pem: str, public_keys: list[bytes]) -> str
         return "start record names a different identity key"
     if start.get("key_commitment") != commitment.hex():
         return "public keys do not match the start record"
+    if start.get("segment") != 0 or start.get("prev_segment") != "00" * 32:
+        return "a single segment must be segment 0, following nothing"
     if not signed_ok(identity, b"veriseal-start-v0", start):
         return "bad start record signature"
     return None

@@ -16,6 +16,7 @@ from veriseal.stream import (
     check_log,
     check_manifest,
     epoch_checker,
+    last_head_hash,
     proof_hash,
     public_key_of,
     read_heads,
@@ -37,8 +38,8 @@ def _log(count: int = 30, start_ns: int = 0) -> list[tuple[str, int, bytes]]:
     return [(f"/t{i % 3}", start_ns + i * SECOND // 10, i.to_bytes(4, "big")) for i in range(count)]
 
 
-def _segment(identity, messages, index=0) -> Segment:
-    keys, record = begin_segment(TASK, ROBOT, KEYS, SECOND, BLOCK, identity, index)
+def _segment(identity, messages, index=0, prev=None) -> Segment:
+    keys, record = begin_segment(TASK, ROBOT, KEYS, SECOND, BLOCK, identity, index, _after(prev))
     sealer = StreamSealer(TASK, SECOND, keys.sign, start_hash(record))
     heads = []
     for message in messages:
@@ -47,13 +48,18 @@ def _segment(identity, messages, index=0) -> Segment:
     return Segment(record, keys.public_keys, heads, messages)
 
 
-def _interrupted(identity, messages, index=0) -> Segment:
-    keys, record = begin_segment(TASK, ROBOT, KEYS, SECOND, BLOCK, identity, index)
+def _interrupted(identity, messages, index=0, prev=None) -> Segment:
+    keys, record = begin_segment(TASK, ROBOT, KEYS, SECOND, BLOCK, identity, index, _after(prev))
     sealer = StreamSealer(TASK, SECOND, keys.sign, start_hash(record))
     heads = []
     for message in messages:
         heads += sealer.add(*message)[1]
     return Segment(record, keys.public_keys, heads, messages)
+
+
+def _after(prev) -> str:
+    """The start record of a restart names the last head of the segment before it."""
+    return last_head_hash(prev.heads) if prev is not None else "00" * 32
 
 
 @pytest.fixture
@@ -165,7 +171,7 @@ def test_honest_task_passes_with_publication_times(identity):
 def test_honest_restart_after_its_receipt_passes(identity):
     messages = _log(start_ns=5 * SECOND)
     before = _interrupted(identity, messages[:12])
-    after = _segment(identity, messages[15:], index=1)
+    after = _segment(identity, messages[15:], index=1, prev=before)
     resumed_at = messages[15][1]
     result = _verify([before, after], identity, published_at_ns=[5 * SECOND, resumed_at])
     assert (result.ok, result.interrupted) == (True, (0,))
@@ -176,7 +182,7 @@ def test_faked_power_cut_cannot_refill_the_past(identity):
     messages = _log(start_ns=5 * SECOND)
     before = _interrupted(identity, messages[:12])
     forged = [(topic, time_ns, b"forged") for topic, time_ns, _ in messages[12:]]
-    after = _segment(identity, forged, index=1)
+    after = _segment(identity, forged, index=1, prev=before)
     hacked_at = messages[25][1]
     result = _verify([before, after], identity, published_at_ns=[5 * SECOND, hacked_at])
     assert (result.ok, result.reason, result.segment) == (
@@ -190,7 +196,7 @@ def test_faked_power_cut_can_still_cut_the_past_short(identity):
     """What the hacker keeps: a visible hole, with only post-hack messages after it."""
     messages = _log(start_ns=5 * SECOND)
     before = _interrupted(identity, messages[:12])
-    after = _segment(identity, messages[25:], index=1)
+    after = _segment(identity, messages[25:], index=1, prev=before)
     hacked_at = messages[25][1]
     result = _verify([before, after], identity, published_at_ns=[5 * SECOND, hacked_at])
     assert (result.ok, result.interrupted) == (True, (0,))
@@ -250,7 +256,7 @@ def test_heads_must_agree_on_when_epochs_start(identity):
 def test_segments_cannot_overlap_in_time(identity):
     messages = _log(start_ns=5 * SECOND)
     before = _interrupted(identity, messages[:20])
-    after = _segment(identity, messages[10:], index=1)
+    after = _segment(identity, messages[10:], index=1, prev=before)
     result = _verify([before, after], identity)
     assert (result.ok, result.reason, result.segment) == (False, "segments overlap in time", 1)
 
@@ -258,7 +264,7 @@ def test_segments_cannot_overlap_in_time(identity):
 def test_the_gap_before_a_restart_is_reported(identity):
     messages = _log(start_ns=5 * SECOND)
     before = _interrupted(identity, messages[:12])
-    after = _segment(identity, messages[20:], index=1)
+    after = _segment(identity, messages[20:], index=1, prev=before)
     result = _verify([before, after], identity)
     assert result.ok
     assert result.seams_ns == (messages[20][1] - messages[11][1],)

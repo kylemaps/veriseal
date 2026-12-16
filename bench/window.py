@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import statistics
 import threading
 import time
@@ -53,6 +54,11 @@ from veriseal.witness import (
 SECOND = 1_000_000_000
 BLOCK = "00" * 32
 TASK = "window"
+
+
+def _new_task() -> str:
+    """A fresh task id. A witness keeps one start record per task, so each run needs its own."""
+    return f"{TASK}-{os.urandom(6).hex()}"
 
 
 class SimulatedClock:
@@ -154,9 +160,10 @@ def record(
         return reply
 
     epochs = math.ceil(task_ns / epoch_ns)
-    keys, start = begin_segment(TASK, TASK, epochs, epoch_ns, BLOCK, generate_key())
+    task = _new_task()
+    keys, start = begin_segment(task, task, epochs, epoch_ns, BLOCK, generate_key())
     client = ExportClient(link, witness_pem, start, keys.public_keys, every, clock.now, log)
-    sealer = StreamSealer(TASK, epoch_ns, keys.sign, start_hash(start))
+    sealer = StreamSealer(task, epoch_ns, keys.sign, start_hash(start))
     sealer.add("/t", 0, b"x")
     closes: list[int] = []
     head_bytes = 0
@@ -195,8 +202,9 @@ def record(
 def measure_latency(send: Send, witness_rounds: int) -> list[float]:
     """Time real head submissions to a witness over HTTP, in seconds, sorted."""
     epoch_ns = SECOND
-    keys, start = begin_segment(TASK, TASK, witness_rounds + 1, epoch_ns, BLOCK, generate_key())
-    sealer = StreamSealer(TASK, epoch_ns, keys.sign, start_hash(start))
+    task = _new_task()
+    keys, start = begin_segment(task, task, witness_rounds + 1, epoch_ns, BLOCK, generate_key())
+    sealer = StreamSealer(task, epoch_ns, keys.sign, start_hash(start))
     sealer.add("/t", 0, b"x")
     public_keys = [key.hex() for key in keys.public_keys]
     send("/start", {"record": start, "public_keys": public_keys})

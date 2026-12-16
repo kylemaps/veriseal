@@ -366,7 +366,21 @@ def seal_stream(
 
 
 def read_heads(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_bytes().splitlines() if line]
+    """Read a heads file. A last line cut off by a power loss is left out, not an error.
+
+    Every head is written as one line ending in a newline, so a last line without one was never
+    finished and holds no head.
+    """
+    data = path.read_bytes()
+    lines = data.split(b"\n")
+    if lines and lines[-1]:
+        lines = lines[:-1]  # unfinished last line
+    return [json.loads(line) for line in lines if line]
+
+
+def last_head_hash(heads: list[dict]) -> str:
+    """The hash of the last head, which the next segment's start record must name."""
+    return head_hash(heads[-1]) if heads else _FIRST_PREV
 
 
 def read_leaves(path: Path) -> list[bytes]:
@@ -581,12 +595,15 @@ def make_start_record(
     block_hash: str,
     identity: Ed25519PrivateKey,
     segment: int = 0,
+    prev_segment: str = _FIRST_PREV,
 ) -> dict:
     """The record that ties a task to its keys. Its hash goes on-chain before recording starts.
 
     *block_hash* is the hash of the block that assigned the task. Nobody could know it earlier,
     so it also shows the recording is no older than the assignment. ``alg`` and ``kid`` name the
-    identity key's algorithm and the key itself.
+    identity key's algorithm and the key itself. *prev_segment* is the hash of the previous
+    segment's last head (:func:`last_head_hash`), so a restart can't be prepared before the
+    recording it follows has ended; the first segment uses 64 zeros.
     """
     record = {
         "schema": START_SCHEMA,
@@ -598,6 +615,7 @@ def make_start_record(
         "key_commitment": key_commitment(public_keys),
         "alg": START_ALG,
         "kid": key_id(public_pem(identity)),
+        "prev_segment": prev_segment,
     }
     signature = sign(identity, _START_DOMAIN + canonical_json(record))
     record["signature"] = base64.b64encode(signature).decode("ascii")
@@ -616,15 +634,17 @@ def begin_segment(
     block_hash: str,
     identity: Ed25519PrivateKey,
     segment: int = 0,
+    prev_segment: str = _FIRST_PREV,
 ) -> tuple[EpochKeys, dict]:
     """Make the keys and start record for one stretch of recording.
 
-    After a power loss the recorder calls this again with the next segment number. It starts a
-    new key chain, so no secret needs to survive on disk, and the gap stays visible to verifiers.
+    After a power loss the recorder calls this again with the next segment number and the hash
+    of the last head it saved. It starts a new key chain, so no epoch secret needs to survive on
+    disk, and the gap stays visible to verifiers. The identity key does survive.
     """
     keys = EpochKeys(key_count)
     record = make_start_record(
-        task_id, executor, keys.public_keys, epoch_ns, block_hash, identity, segment
+        task_id, executor, keys.public_keys, epoch_ns, block_hash, identity, segment, prev_segment
     )
     return keys, record
 
@@ -648,6 +668,7 @@ def _check_start(
     identity_pem: str,
     public_keys: list[bytes],
     published: str,
+    prev_segment: str,
 ) -> str | None:
     """Return what is wrong with a start record, or None."""
     if record.get("schema") != START_SCHEMA:
@@ -660,6 +681,8 @@ def _check_start(
         return "start record names a different assignment block"
     if record["segment"] != index:
         return "segments are out of order"
+    if record["prev_segment"] != prev_segment:
+        return "start record does not follow the previous segment"
     if record["alg"] != START_ALG:
         return "start record names a signature algorithm this verifier does not know"
     if record["kid"] != key_id(identity_pem):
@@ -735,6 +758,7 @@ def verify_task(
                 identity_pem,
                 segment.public_keys,
                 published[index],
+                last_head_hash(segments[index - 1].heads) if index else _FIRST_PREV,
             )
         except _MALFORMED:
             problem = "the start record is malformed"

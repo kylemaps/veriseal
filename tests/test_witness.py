@@ -36,12 +36,12 @@ TASK = "task-42"
 class Recording:
     """A live recording that closes one epoch per call to :meth:`head`."""
 
-    def __init__(self, keys: int = 12) -> None:
+    def __init__(self, keys: int = 12, task: str = TASK) -> None:
         self.keys, self.start = begin_segment(
-            TASK, "0xrobot", keys, SECOND, "ab" * 32, generate_key()
+            task, "0xrobot", keys, SECOND, "ab" * 32, generate_key()
         )
         self.public_keys = self.keys.public_keys
-        self.sealer = StreamSealer(TASK, SECOND, self.keys.sign, start_hash(self.start))
+        self.sealer = StreamSealer(task, SECOND, self.keys.sign, start_hash(self.start))
         self.sealer.add("/t", 0, b"m0")
         self.closed = 0
 
@@ -130,6 +130,54 @@ def test_an_older_head_cannot_arrive_after_a_newer_one(witness, recording):
     witness.submit(recording.head())
     with pytest.raises(Rejected, match="newer head"):
         witness.submit(old)
+
+
+def test_an_older_head_is_refused_but_kept_as_witnessed(witness, recording):
+    old, newer = recording.head(), recording.head()
+    witness.submit(newer)
+    with pytest.raises(Rejected, match="newer head"):
+        witness.submit(old)
+    with pytest.raises(Rejected, match="newer head"):
+        witness.submit(old)  # sent again: still refused, and not a conflict
+    assert witness.heads(old["start"]) == [old, newer]
+    assert witness.conflicts == []
+
+
+def test_a_submission_must_contain_an_older_head_the_witness_kept(witness, recording):
+    hacker = copy.deepcopy(recording)
+    old, newer = recording.head(), recording.head()
+    witness.submit(newer)
+    with pytest.raises(Rejected):
+        witness.submit(old)
+    hacker.sealer.add("/t", SECOND // 2, b"forged")
+    forged = hacker.head()  # a different head for the same epoch as `old`
+    assert forged["epoch"] == old["epoch"] and forged != old
+    segment = Segment(recording.start, recording.public_keys, [forged, newer], [])
+    result = check_witnessed([segment], witness.heads(old["start"]))
+    assert (result.ok, result.reason) == (False, "a head the witness holds is missing")
+
+
+def test_a_second_start_record_for_the_same_segment_is_refused(key, witness, recording):
+    rival = Recording()  # same task, robot and segment, a fresh key chain
+    with pytest.raises(Rejected, match="different start record"):
+        witness.register(rival.start, rival.public_keys)
+    assert witness.conflicts == [rival.start]
+    assert witness.register(recording.start, recording.public_keys)["hash"] == start_hash(
+        recording.start
+    )
+
+
+def test_the_first_start_record_still_wins_after_a_restart(key, recording, tmp_path: Path):
+    store = tmp_path / "witness.jsonl"
+    first = Witness(key, store)
+    first.register(recording.start, recording.public_keys)
+    first.close()
+    again = Witness(key, store)
+    rival = Recording()
+    with pytest.raises(Rejected, match="different start record"):
+        again.register(rival.start, rival.public_keys)
+    again.close()
+    assert Witness(key, store).conflicts == [rival.start]
 
 
 def test_nothing_is_accepted_after_the_final_head(witness, recording):
