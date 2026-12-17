@@ -15,15 +15,26 @@ from rich.table import Table
 console = Console()
 
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
-_FRACTION = re.compile(r"\.(\d+)")
+_ISO_TIME = re.compile(
+    r"(?P<base>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})"
+    r"(?:\.(?P<fraction>\d+))?"
+    r"(?P<zone>[Zz]|[+-]\d{2}:\d{2})?"
+)
 
 
 def _for_fromisoformat(s: str) -> str:
-    """Rewrite the ISO-8601 forms Python 3.10 rejects: a trailing Z, and fractions that
-    aren't 3 or 6 digits (cut or padded to 6, as Python 3.11 does)."""
-    if s[-1:] in ("Z", "z"):
-        s = s[:-1] + "+00:00"
-    return _FRACTION.sub(lambda m: "." + (m.group(1) + "000000")[:6], s, count=1)
+    """Rewrite the common form YYYY-MM-DDTHH:MM:SS[.fraction][Z|+HH:MM] so that Python 3.10
+    reads it as 3.11 does: Z becomes +00:00, and the fraction is cut or padded to 6 digits.
+    Anything else is passed through unchanged, so a malformed time is still rejected (other
+    ISO-8601 forms, such as 20260624T120000Z, are accepted only on Python 3.11 and later)."""
+    m = _ISO_TIME.fullmatch(s)
+    if m is None:
+        return s
+    out = m["base"]
+    if m["fraction"] is not None:
+        out += "." + (m["fraction"] + "000000")[:6]
+    zone = m["zone"] or ""
+    return out + ("+00:00" if zone in ("Z", "z") else zone)
 
 
 def parse_time(s: str) -> int:

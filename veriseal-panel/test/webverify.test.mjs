@@ -72,6 +72,20 @@ const largeManifest = sandbox.parseSeal(JSON.stringify({ leaves: large.leaves })
 const largeRoot = await sandbox.recomputeMerkle(largeManifest);
 check(`large leaf count (n=${large.leaves.length}) root matches Python`, largeRoot === large.root);
 
+// 3b. Topics sort by code point, as in Python: U+FFFF before U+1F600, although its UTF-16
+//     code unit (0xFFFF) is larger than the emoji's first one (0xD83D).
+{
+  const { createHash } = await import("node:crypto");
+  const astralManifest = sandbox.parseSeal(JSON.stringify({ leaves: [
+    { index: 0, topic: "\u{1F600}", log_time: 5, leaf_hash: "22".repeat(32) },
+    { index: 1, topic: "￿", log_time: 5, leaf_hash: "11".repeat(32) },
+  ] }));
+  const want = createHash("sha256")
+    .update(Buffer.from("01" + "11".repeat(32) + "22".repeat(32), "hex"))
+    .digest("hex");
+  check("leaf topics sort by code point, as Python does", (await sandbox.recomputeMerkle(astralManifest)) === want);
+}
+
 // 4. Full check on the CLI-sealed sample: signature + Merkle root.
 const sealText = readFileSync(join(here, "fixtures", "sample.seal.json"), "utf8");
 const manifest = sandbox.parseSeal(sealText);

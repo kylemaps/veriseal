@@ -19,3 +19,8 @@ body:
     attributes:
       label: Your implementation
       description: Language and a link, if it's public.
+  - type: input
+    id: version
+    attributes:
+      label: veriseal version and spec
+      description: Output of `veriseal --version`, and which spec (SPEC-manifest.md or SPEC-stream.md).

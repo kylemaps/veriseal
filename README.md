@@ -10,23 +10,35 @@ A seal proves the log hasn't changed since it was sealed, and which key sealed i
 
 > **Status:** 0.3. `seal`, `verify`, `inspect` and `pack` use the stable v1 seal format. The streaming seal (`veriseal stream`) is experimental and its format may change. Adversarial feedback welcome: [open an issue](https://github.com/kylemaps/veriseal/issues).
 
-![CI](https://github.com/kylemaps/veriseal/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/kylemaps/veriseal/actions/workflows/ci.yml/badge.svg) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue) ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 
 ![demo](https://raw.githubusercontent.com/kylemaps/veriseal/main/demo/demo.gif)
 
 ## Install
 
-Python 3.10 or newer, which includes the system Python on ROS 2 Humble and later. Not on PyPI yet, so install from GitHub:
+Python 3.10 or newer, which includes the system Python on ROS 2 Humble and later. Not on PyPI yet, so install from GitHub into a virtual environment:
 
 ```bash
-pip install git+https://github.com/kylemaps/veriseal
+sudo apt install -y git python3-venv        # Ubuntu; skip if you have them
+python3 -m venv ~/.veriseal
+~/.veriseal/bin/pip install git+https://github.com/kylemaps/veriseal
+~/.veriseal/bin/veriseal --version
 ```
 
-For development, see [CONTRIBUTING.md](https://github.com/kylemaps/veriseal/blob/main/CONTRIBUTING.md).
+`pipx install git+https://github.com/kylemaps/veriseal` works too. To read ROS 1 `.bag` files as well, install `"veriseal[ros1] @ git+https://github.com/kylemaps/veriseal"` instead.
+
+veriseal reads MCAP files. ROS 2 Humble's recorder writes SQLite (`.db3`) by default, which veriseal can't read yet, so record MCAP instead:
+
+```bash
+sudo apt install ros-humble-rosbag2-storage-mcap
+ros2 bag record -s mcap -o task /topic ...
+```
+
+From ROS 2 Iron on, MCAP is the default. For development, see [CONTRIBUTING.md](https://github.com/kylemaps/veriseal/blob/main/CONTRIBUTING.md).
 
 ## Quickstart
 
-No log handy? In a clone of this repo, `python demo/make_sample.py log.mcap` writes the 198-message sample used below. `tests/test_readme_quickstart.py` runs this block as written, so the outputs stay accurate. File digests depend on the version of the mcap library; the Merkle root doesn't.
+This runs in a clone of the repo, which has the sample log and the tamper script (`git clone https://github.com/kylemaps/veriseal && cd veriseal`). `python demo/make_sample.py log.mcap` writes the 198-message sample used below. `tests/test_readme_quickstart.py` runs this block on every change: the commands, exit codes and Merkle roots are exact, while file digests vary with the version of the mcap library.
 
 ```bash
 # Make a signer key, and the public key to share for pinning

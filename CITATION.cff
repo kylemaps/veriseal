@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use veriseal in research, please cite it as below."
+title: "veriseal: tamper-evident seals for robot logs"
+type: software
+authors:
+  - family-names: Mapue
+    given-names: Kyle
+version: 0.3.0
+license: Apache-2.0
+repository-code: "https://github.com/kylemaps/veriseal"
+keywords:
+  - robotics
+  - ROS
+  - MCAP
+  - tamper-evident logging
+  - Merkle tree
+  - Ed25519

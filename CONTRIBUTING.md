@@ -56,6 +56,10 @@ The streaming seal (`veriseal.stream`, `veriseal.tail`, `veriseal.witness`) is e
 - Commit subjects follow `type(scope): summary`, for example `fix(verify): reject a manifest with a float`. Common types are `feat`, `fix`, `docs`, `test` and `chore`.
 - User-visible changes get a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 
+## Releasing
+
+For maintainers: set the version in `pyproject.toml`, `src/veriseal/__init__.py` and `CITATION.cff`, rename the changelog's "Unreleased" heading to `## X.Y.Z (YYYY-MM-DD)`, then push the tag `vX.Y.Z`. The release workflow checks that the tag, the package version and the changelog agree, builds the package with provenance, and opens a draft release to review and publish.
+
 ## Licence
 
 veriseal is licensed under Apache-2.0. By contributing you agree that your contribution is licensed under the same terms.

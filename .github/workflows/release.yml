@@ -2,8 +2,10 @@ name: Release
 
 # Pushing a tag such as v0.3.0 builds the package, records build provenance for it, and
 # opens a DRAFT GitHub release with the files attached. A person reviews and publishes the
-# draft. Publishing to PyPI is a separate, manual run of this workflow (publish_to_pypi);
-# it also needs a trusted publisher set up on PyPI and a "pypi" environment in the repo.
+# draft. Publishing to PyPI is a separate, manual run of this workflow on the tag
+# (publish_to_pypi). It also needs, set up outside this file: a "pypi" environment that
+# requires a reviewer and allows only v* tags, and a PyPI trusted publisher tied to this
+# workflow file and that environment.
 
 on:
   push:
@@ -34,20 +36,22 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check the tag matches the package version
-        if: github.ref_type == 'tag'
+      - name: Check the tag and versions agree
         env:
+          REF_TYPE: ${{ github.ref_type }}
           TAG: ${{ github.ref_name }}
         run: |
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           init=$(python -c "import re; print(re.search(r'__version__ = \"(.+)\"', open('src/veriseal/__init__.py').read())[1])")
-          test "$TAG" = "v$version" || { echo "tag $TAG does not match pyproject version $version"; exit 1; }
           test "$init" = "$version" || { echo "__version__ $init does not match pyproject version $version"; exit 1; }
+          if [ "$REF_TYPE" = tag ]; then
+            test "$TAG" = "v$version" || { echo "tag $TAG does not match pyproject version $version"; exit 1; }
+          fi
 
       - name: Build sdist and wheel
         run: |
           python -m pip install --upgrade pip
-          pip install build twine
+          pip install build==1.6.1 twine==7.0.0
           python -m build
           twine check dist/*
 
@@ -95,7 +99,8 @@ jobs:
             --title "veriseal $version" --notes-file notes.md
 
   pypi:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_to_pypi
+    # Only from a release tag, never from a branch.
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_to_pypi && github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     environment: pypi

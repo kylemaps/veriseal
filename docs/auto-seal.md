@@ -90,9 +90,9 @@ exits 3 instead of 0.
 - These snippets seal the finished file, so the sealed bytes are the final recording.
 - `veriseal seal` submits the manifest's digest to OpenTimestamps by default, which needs network
   access; add `--no-anchor` on offline or air-gapped rigs. An anchored seal starts out pending:
-  run [`veriseal anchor upgrade`](../README.md#opentimestamps-anchor) a few hours later to fetch
+  run [`veriseal anchor upgrade`](usage.md#opentimestamps-and-bitcoin) a few hours later to fetch
   its Bitcoin attestation.
 - The same one-liner works on a ROS 1 `.bag` once `veriseal[ros1]` is installed; see
   [docs/ros1.md](ros1.md).
 - A seal proves the log is unchanged since sealing and was signed by your key. It does not prove
-  the log's contents are true; see the [threat model](../README.md#threat-model).
+  the log's contents are true; see [what a seal proves](../README.md#what-a-seal-proves).

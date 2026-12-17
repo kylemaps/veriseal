@@ -70,6 +70,12 @@ only-include = [
     "docs",
     "README.md",
     "SPEC-manifest.md",
+    "SPEC-stream.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md",
+    "CITATION.cff",
     "LICENSE",
 ]
 

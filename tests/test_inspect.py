@@ -52,6 +52,16 @@ def test_parse_time_fractions_any_length():
     assert parse_time("2026-06-24T12:00:00.123456789Z") - base == 123_456_000
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["2026-06-24T12:00:00.1.2Z", "2026-06-24T12:00:00.5ZZ", "2026-06-24T12:00:00.5 junk"],
+)
+def test_parse_time_rejects_malformed_fractions(text: str):
+    """The 3.10 rewrite must never turn a malformed time into one Python accepts."""
+    with pytest.raises(ValueError):
+        parse_time(text)
+
+
 def test_parse_time_lowercase_z():
     assert parse_time("2026-06-24T12:00:00z") == parse_time("2026-06-24T12:00:00Z")
 
