@@ -125,9 +125,9 @@ Passing them is not full conformance. They leave out:
 - Scale. The vectors have ten messages. The multi-level Merkle guard lives separately in
   `veriseal-panel/test/fixtures/large-leaves.json` (1,237 leaves) and is not wired in
   here.
-- Astral-plane topic names. SPEC §1 warns that Python (code point) and JavaScript
-  (UTF-16 code unit) sort orders can disagree above U+FFFF. No vector pins that
-  behaviour; topics are expected to be ASCII.
+- Astral-plane topic names in a whole seal. `parse-cases.json` pins code-point key order
+  above U+FFFF, and the panel test pins topic order in the Merkle tree, but no seal vector
+  has such a topic.
 - Unknown schema versions. There is no vector for how a verifier should treat a
   `schema_version` it does not recognise, because the spec does not yet say.
 

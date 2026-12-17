@@ -118,7 +118,12 @@ process.stdout.write(JSON.stringify(out));
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_parser_accepts_and_rejects_exactly_what_python_does() -> None:
     """Runs the page's own parseSeal + canonicalize on every shared parse case."""
-    program = _js_function("canonicalize") + _js_function("parseSeal") + _NODE_HARNESS
+    program = (
+        _js_function("cmpCodePoint")
+        + _js_function("canonicalize")
+        + _js_function("parseSeal")
+        + _NODE_HARNESS
+    )
     proc = subprocess.run(
         ["node", "-e", program],
         input=json.dumps([case["text"] for case in CASES]),

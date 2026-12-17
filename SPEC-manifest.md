@@ -6,15 +6,17 @@ This document specifies the `.seal.json` manifest format produced by `veriseal s
 
 ## 1. Canonical JSON encoding
 
-All JSON serialization in this spec uses **canonical JSON** with the following normative rules:
+All JSON serialization in this spec uses **canonical JSON**: the UTF-8 encoding of the text these rules produce. The rules are complete; follow them rather than any one library's behaviour.
 
-- Object keys sorted lexicographically (`sort_keys=True`)
-- No insignificant whitespace (`separators=(",", ":")`)
-- Non-ASCII characters encoded as-is, not escaped (`ensure_ascii=False`)
-- NaN and Infinity are forbidden (`allow_nan=False`)
-- Output encoded as UTF-8
+- **Object:** `{`, then the members separated by `,`, then `}`. A member is its key written as a string, `:`, then its value. Members are sorted by key, comparing the keys' sequences of Unicode code points; a key that is a prefix of another comes first.
+- **Array:** `[`, then the elements in their original order separated by `,`, then `]`.
+- **String:** `"`, each character in turn, then `"`. Write `"` as `\"` and `\` as `\\`. Write U+0008, U+000C, U+000A, U+000D and U+0009 as `\b`, `\f`, `\n`, `\r` and `\t`. Write every other code point from U+0000 to U+001F as `\u` and four lower-case hexadecimal digits. Write every other code point as itself, including `/`, U+007F, U+2028, U+2029 and everything above U+FFFF. A string containing an unpaired surrogate can't be encoded, and is rejected.
+- **Integer:** decimal digits, with `-` before a negative number; no leading zeros, no `+`, no fraction, no exponent. Negative zero is written `0`. Integers have no size limit, and a verifier must keep them exact, including above 2^53.
+- **Literals:** `true`, `false` and `null`.
+- **Whitespace:** none, anywhere outside strings.
+- **Not allowed:** floating-point numbers, NaN and Infinity (see below).
 
-In Python:
+In Python, these bytes are:
 
 ```python
 json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode(
@@ -28,7 +30,11 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow
 
 > **Parsing.** A verifier MUST reject every manifest the reference rejects, even when it could read a sensible value from it. In particular it MUST reject any number written with a fraction or exponent (`1.0`, `1.7e18`), even when its value is a whole number, because the reference reads it as a float and refuses it; it MUST keep integers above 2^53 exact; and it MUST reject strings that are not well-formed Unicode (a lone surrogate such as `"\ud800"`), which cannot be encoded as UTF-8. [`conformance/parse-cases.json`](conformance/parse-cases.json) lists inputs and the canonical bytes (or rejection) each must produce.
 
-> **String ordering.** Object keys and leaf sort keys are ordered by Unicode **code point** (Python's default string comparison). A conforming verifier that compares strings by UTF-16 code unit (JavaScript's default `<`) agrees for the Basic Multilingual Plane, but can disagree for astral-plane characters (above U+FFFF). Topic strings are expected to be ASCII; do not rely on a particular ordering of astral-plane topic names.
+> **String ordering.** Object keys and leaf sort keys (topics, §3) are compared by Unicode **code point**, not by UTF-16 code unit. They differ for characters above U+FFFF: JavaScript's `<` compares code units, which puts those characters before U+E000 to U+FFFF. A JavaScript verifier needs a code-point comparison; the reference ones use `cmpCodePoint` in `web/verify.html` and `veriseal-panel/src/sealcore.ts`.
+
+> **Duplicate keys.** When parsing, a key that appears twice in one object keeps its last value, as the reference does. The canonical form, and so the signature, covers that value only.
+
+[`conformance/parse-cases.json`](conformance/parse-cases.json) has a case for each rule in this section.
 
 ## 2. Leaf preimage and leaf hash
 

@@ -59,6 +59,22 @@ export interface SealCheckResult {
 /* canonical JSON: must byte-match veriseal.canonical.canonical_json
    Python: json.dumps(obj, sort_keys=True, ensure_ascii=False,
                        separators=(",", ":"), allow_nan=False) */
+/** Compare strings by Unicode code point, as Python does. Plain `<` compares UTF-16
+    code units, which puts characters above U+FFFF before U+E000..U+FFFF. */
+export function cmpCodePoint(a: string, b: string): number {
+  const ia = a[Symbol.iterator]();
+  const ib = b[Symbol.iterator]();
+  for (;;) {
+    const x = ia.next();
+    const y = ib.next();
+    if (x.done === true) {return y.done === true ? 0 : -1;}
+    if (y.done === true) {return 1;}
+    const cx = x.value.codePointAt(0)!;
+    const cy = y.value.codePointAt(0)!;
+    if (cx !== cy) {return cx < cy ? -1 : 1;}
+  }
+}
+
 export function canonicalize(value: unknown): string {
   if (value == null) {return "null";}
   if (typeof value === "boolean") {return value ? "true" : "false";}
@@ -71,7 +87,7 @@ export function canonicalize(value: unknown): string {
   if (Array.isArray(value)) {return "[" + value.map(canonicalize).join(",") + "]";}
   if (typeof value === "object") {
     const obj = value as Record<string, unknown>;
-    const keys = Object.keys(obj).sort();
+    const keys = Object.keys(obj).sort(cmpCodePoint);
     return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalize(obj[k])).join(",") + "}";
   }
   throw new Error("cannot canonicalize " + typeof value);
@@ -312,18 +328,14 @@ async function verifySignature(manifest: SealManifest): Promise<{ ok: boolean; e
 }
 
 function sortLeaves(leaves: readonly SealLeaf[]): SealLeaf[] {
-  // sort by (log_time, topic, leaf_hash) ascending, same as seal.
-  // NOTE: `<` on strings compares by UTF-16 code unit, whereas the Python
-  // reference sorts by Unicode code point. These agree for the BMP but can
-  // diverge for astral-plane (> U+FFFF) topic names. Topics are expected ASCII;
-  // do not introduce astral-plane topics without reconciling both sides.
+  // sort by (log_time, topic, leaf_hash) ascending, same as seal; topics by code point.
   return leaves.slice().sort((a, b) => {
     const at = BigInt(a.log_time);
     const bt = BigInt(b.log_time);
     if (at < bt) {return -1;}
     if (at > bt) {return 1;}
-    if (a.topic < b.topic) {return -1;}
-    if (a.topic > b.topic) {return 1;}
+    const byTopic = cmpCodePoint(a.topic, b.topic);
+    if (byTopic !== 0) {return byTopic;}
     return a.leaf_hash < b.leaf_hash ? -1 : a.leaf_hash > b.leaf_hash ? 1 : 0;
   });
 }

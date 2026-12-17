@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UT8MP8DpnDzIpSJGbkReUEl3lE34hAY2uKz46vxC2mU=' 'sha256-rLSsc0GA4CGZ5yTsnxXJUgPGISaKhWJrMDlOIBy5KAA='; style-src 'sha256-rn3j9olfqLDwcBVId9ys3s6+9cH6+HAcBdiuFp9yVxs='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9zE/yUw7K/irxX+3i0G3n19BPtTH5P0l2TtBJf3rbBE=' 'sha256-UT8MP8DpnDzIpSJGbkReUEl3lE34hAY2uKz46vxC2mU='; style-src 'sha256-rn3j9olfqLDwcBVId9ys3s6+9cH6+HAcBdiuFp9yVxs='; base-uri 'none'; form-action 'none'">
 <title>veriseal: independent verifier</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -299,6 +299,19 @@ const state = { mcap: null, seal: null, mcapName: null, sealName: null, pubkey: 
    Python: json.dumps(obj, sort_keys=True, ensure_ascii=False,
                        separators=(",", ":"), allow_nan=False)
    We reproduce: sorted object keys, no whitespace, UTF-8, ints kept exact. */
+/* Compare strings by Unicode code point, as Python does. Plain `<` compares UTF-16
+   code units, which puts characters above U+FFFF before U+E000..U+FFFF. */
+function cmpCodePoint(a, b) {
+  const ia = a[Symbol.iterator](), ib = b[Symbol.iterator]();
+  for (;;) {
+    const x = ia.next(), y = ib.next();
+    if (x.done) return y.done ? 0 : -1;
+    if (y.done) return 1;
+    const cx = x.value.codePointAt(0), cy = y.value.codePointAt(0);
+    if (cx !== cy) return cx < cy ? -1 : 1;
+  }
+}
+
 function canonicalize(value) {
   if (value === null) return "null";
   if (typeof value === "boolean") return value ? "true" : "false";
@@ -310,7 +323,7 @@ function canonicalize(value) {
   if (typeof value === "string") return JSON.stringify(value);
   if (Array.isArray(value)) return "[" + value.map(canonicalize).join(",") + "]";
   if (typeof value === "object") {
-    const keys = Object.keys(value).sort();
+    const keys = Object.keys(value).sort(cmpCodePoint);
     return "{" + keys.map(k => JSON.stringify(k) + ":" + canonicalize(value[k])).join(",") + "}";
   }
   throw new Error("cannot canonicalize " + typeof value);
@@ -485,15 +498,12 @@ function rawKeyHexSafe(pem) {
 }
 
 async function recomputeMerkle(manifest) {
-  // sort leaves by (log_time, topic, leaf_hash), same as seal.
-  // NOTE: `<` compares strings by UTF-16 code unit; the Python reference sorts by
-  // Unicode code point. Agrees for the BMP, can diverge for astral-plane topics
-  // (> U+FFFF). Topics are expected ASCII; don't diverge from the Python sort.
+  // sort leaves by (log_time, topic, leaf_hash), same as seal; topics by code point.
   const leaves = manifest.leaves.slice().sort((a, b) => {
     if (a.log_time < b.log_time) return -1;
     if (a.log_time > b.log_time) return 1;
-    if (a.topic < b.topic) return -1;
-    if (a.topic > b.topic) return 1;
+    const byTopic = cmpCodePoint(a.topic, b.topic);
+    if (byTopic !== 0) return byTopic;
     return a.leaf_hash < b.leaf_hash ? -1 : a.leaf_hash > b.leaf_hash ? 1 : 0;
   });
   const hashes = leaves.map(l => hexToBytes(l.leaf_hash));

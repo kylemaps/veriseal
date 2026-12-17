@@ -12,6 +12,11 @@
 ### Fixed
 
 - A heads file whose last line was cut off by a power loss now reads as an interrupted segment instead of an error.
+- Web verifier and Foxglove panel: object keys and topics are compared by Unicode code point, as the Python reference does. Before, a seal with a key or topic above U+FFFF (an emoji, for example) could fail in the browser and the panel while passing in Python.
+
+### Documentation
+
+- `SPEC-manifest.md` §1 spells out canonical JSON rule by rule (escaping, key order, integers), so it can be implemented without Python. `conformance/parse-cases.json` gains a case for each rule.
 
 ## 0.2.0 (2026-11-11)
 

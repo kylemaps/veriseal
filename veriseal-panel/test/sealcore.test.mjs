@@ -136,6 +136,20 @@ for (const { text, canonical } of parseCases) {
   check(`parse case ${JSON.stringify(text).slice(0, 50)} agrees with Python`, got === canonical);
 }
 
+// Topics sort by code point, as in Python: U+FFFF comes before U+1F600, although its
+// UTF-16 code unit (0xFFFF) is larger than the emoji's first one (0xD83D).
+{
+  const { createHash } = await import("node:crypto");
+  const astral = [
+    { index: 0, topic: "\u{1F600}", log_time: 5, leaf_hash: "22".repeat(32) },
+    { index: 1, topic: "￿", log_time: 5, leaf_hash: "11".repeat(32) },
+  ];
+  const want = createHash("sha256")
+    .update(Buffer.from("01" + "11".repeat(32) + "22".repeat(32), "hex"))
+    .digest("hex");
+  check("leaf topics sort by code point, as Python does", (await merkleRootFromLeaves(astral)) === want);
+}
+
 rmSync(out, { recursive: true, force: true });
 
 if (failures > 0) {
