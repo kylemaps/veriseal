@@ -21,11 +21,12 @@ Python 3.10 or newer, which includes the system Python on ROS 2 Humble and later
 ```bash
 sudo apt install -y git python3-venv        # Ubuntu; skip if you have them
 python3 -m venv ~/.veriseal
-~/.veriseal/bin/pip install git+https://github.com/kylemaps/veriseal
-~/.veriseal/bin/veriseal --version
+source ~/.veriseal/bin/activate             # again in each new terminal
+pip install git+https://github.com/kylemaps/veriseal
+veriseal --version
 ```
 
-`pipx install git+https://github.com/kylemaps/veriseal` works too. To read ROS 1 `.bag` files as well, install `"veriseal[ros1] @ git+https://github.com/kylemaps/veriseal"` instead.
+Or install it once with `pipx install git+https://github.com/kylemaps/veriseal`, which puts `veriseal` on your PATH. To read ROS 1 `.bag` files as well, install `"veriseal[ros1] @ git+https://github.com/kylemaps/veriseal"` instead.
 
 veriseal reads MCAP files. ROS 2 Humble's recorder writes SQLite (`.db3`) by default, which veriseal can't read yet, so record MCAP instead:
 

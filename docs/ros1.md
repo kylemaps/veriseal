@@ -4,7 +4,7 @@ veriseal can seal a ROS 1 `.bag` (rosbag1) directly, with no conversion step, us
 optional `rosbags` reader (pure Python, no ROS installation required):
 
 ```bash
-pip install "veriseal[ros1]"
+pip install "veriseal[ros1] @ git+https://github.com/kylemaps/veriseal"   # until it is on PyPI
 veriseal keygen --out signer.key.pem --pub signer.pub.pem   # once; reuse the key
 veriseal seal drive.bag --key signer.key.pem --no-anchor --out drive.seal.json
 veriseal verify drive.bag drive.seal.json --pubkey signer.pub.pem   # INTACT

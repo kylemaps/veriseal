@@ -64,6 +64,7 @@ def test_parse_time_rejects_malformed_fractions(text: str):
 
 def test_parse_time_lowercase_z():
     assert parse_time("2026-06-24T12:00:00z") == parse_time("2026-06-24T12:00:00Z")
+    assert parse_time("2026-06-24t12:00:00z") == parse_time("2026-06-24T12:00:00Z")
 
 
 def test_parse_time_invalid():

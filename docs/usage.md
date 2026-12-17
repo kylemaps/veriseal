@@ -92,7 +92,7 @@ To see what sealing costs on the robot's own computer (time, memory, and energy 
 
 ## ROS 1 bags and other formats
 
-veriseal hashes `(topic, log_time, payload)` message triples, which aren't MCAP-specific. It seals MCAP natively and ROS 1 `.bag` files directly via the optional `rosbags` reader (pure Python, no ROS install): `pip install "veriseal[ros1]"`, then `veriseal seal drive.bag ...`. `seal`, `verify`, and `pack` work the same across formats (the manifest records `source.format`); `inspect`'s window export is MCAP-only. See [ros1.md](ros1.md).
+veriseal hashes `(topic, log_time, payload)` message triples, which aren't MCAP-specific. It seals MCAP natively and ROS 1 `.bag` files directly via the optional `rosbags` reader (pure Python, no ROS install): install the `ros1` extra (`pip install "veriseal[ros1] @ git+https://github.com/kylemaps/veriseal"` until veriseal is on PyPI), then `veriseal seal drive.bag ...`. `seal`, `verify`, and `pack` work the same across formats (the manifest records `source.format`); `inspect`'s window export is MCAP-only. See [ros1.md](ros1.md).
 
 ## Web verifier
 

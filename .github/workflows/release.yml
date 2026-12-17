@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check the tag and versions agree
+      - name: Check the tag, versions and changelog agree
         env:
           REF_TYPE: ${{ github.ref_type }}
           TAG: ${{ github.ref_name }}
@@ -44,8 +44,11 @@ jobs:
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           init=$(python -c "import re; print(re.search(r'__version__ = \"(.+)\"', open('src/veriseal/__init__.py').read())[1])")
           test "$init" = "$version" || { echo "__version__ $init does not match pyproject version $version"; exit 1; }
+          citation=$(sed -n 's/^version: *//p' CITATION.cff)
+          test "$citation" = "$version" || { echo "CITATION.cff version $citation does not match pyproject version $version"; exit 1; }
           if [ "$REF_TYPE" = tag ]; then
             test "$TAG" = "v$version" || { echo "tag $TAG does not match pyproject version $version"; exit 1; }
+            grep -q "^## $version " CHANGELOG.md || { echo "CHANGELOG.md has no '## $version (date)' heading; rename Unreleased first"; exit 1; }
           fi
 
       - name: Build sdist and wheel

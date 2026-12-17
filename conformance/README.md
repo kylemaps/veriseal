@@ -113,7 +113,7 @@ veriseal verify conformance/sample.bag conformance/sample.bag.seal.json \
     --pubkey conformance/sample.bag.pub.pem                                                  # INTACT, pinned
 ```
 
-Reading the ROS 1 vector needs the optional reader: `pip install "veriseal[ros1]"`.
+Reading the ROS 1 vector needs the optional reader: in a clone, `pip install -e ".[ros1]"`.
 
 ## What these vectors do not cover
 
