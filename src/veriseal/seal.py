@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from rich.console import Console
@@ -93,7 +93,7 @@ def seal(
                 "commits": anchor_digest.hex(),
                 "ots_base64": base64.b64encode(ots_bytes).decode("ascii"),
                 "status": "pending",
-                "submitted_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "submitted_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             }
         except Exception as exc:
             console.print(

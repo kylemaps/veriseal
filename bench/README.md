@@ -25,14 +25,13 @@ Without a sensor it still records time and memory, which is enough to estimate e
 
 ## Running it
 
-It needs Python 3.11 or newer and about five minutes. On Ubuntu 22.04 (ROS 2 Humble), whose
-Python is 3.10, [uv](https://docs.astral.sh/uv/) can provide a newer one without touching
-the system:
+It needs Python 3.10 or newer (the system Python on ROS 2 Humble and later) and about five
+minutes:
 
 ```bash
 git clone https://github.com/kylemaps/veriseal && cd veriseal
-uv venv --python 3.12 && source .venv/bin/activate     # or: python3 -m venv .venv
-uv pip install ".[ros1]"                               # or: pip install ".[ros1]"
+python3 -m venv .venv && source .venv/bin/activate
+pip install --upgrade pip && pip install ".[ros1]"
 python bench/measure.py /path/to/log.mcap /path/to/other.bag --runs 5 --battery-wh 720
 ```
 

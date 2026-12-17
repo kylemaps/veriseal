@@ -6,7 +6,7 @@ Report security problems privately, as described in [SECURITY.md](SECURITY.md), 
 
 ## Set up
 
-veriseal needs Python 3.11 or newer.
+veriseal needs Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/kylemaps/veriseal.git
@@ -24,7 +24,7 @@ ruff check .
 ruff format .
 ```
 
-CI runs the same three commands on Linux, macOS and Windows with Python 3.11 and 3.12, and builds the Foxglove panel.
+CI runs the same three commands on Linux, macOS and Windows with Python 3.10 to 3.13, and builds the Foxglove panel.
 
 - **Tests run offline.** No test may need the network. Anything that talks to a timestamp calendar, a block explorer or a witness is tested against a local stand-in.
 - **Tests use synthetic logs.** Do not add recordings from a real robot, or anything else that could hold private data.

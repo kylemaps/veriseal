@@ -8,7 +8,7 @@ be updated to match, and this test fails when that happens.
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -17,7 +17,7 @@ from veriseal.manifest import build_manifest
 from veriseal.mcap_io import file_digest, iter_messages
 
 _FIXED_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
-_FIXED_TIME = datetime(2026, 6, 24, 12, 0, 0, tzinfo=UTC)
+_FIXED_TIME = datetime(2026, 6, 24, 12, 0, 0, tzinfo=timezone.utc)
 
 
 def _build(sample_mcap: Path) -> dict:

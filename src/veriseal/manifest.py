@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -33,7 +33,7 @@ def build_manifest(
     Signed payload = canonical_json(manifest without 'signature' and 'anchor' keys).
     """
     if created_utc is None:
-        created_utc = datetime.now(UTC)
+        created_utc = datetime.now(timezone.utc)
 
     # Build and sort leaves
     raw_leaves = [

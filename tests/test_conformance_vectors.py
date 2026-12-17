@@ -13,7 +13,7 @@ test writes a fresh MCAP at run time, so only these exercise the file-digest che
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -157,7 +157,7 @@ def test_bag_vector_is_reproducible_from_the_published_seed(monkeypatch) -> None
 
     bag = CONFORMANCE / "sample.bag"
     key = Ed25519PrivateKey.from_private_bytes(bytes(range(32)))
-    when = datetime(2026, 7, 20, 12, 0, 0, tzinfo=UTC)
+    when = datetime(2026, 7, 20, 12, 0, 0, tzinfo=timezone.utc)
 
     sha256_hex, size = file_digest(bag)
     rebuilt = build_manifest(

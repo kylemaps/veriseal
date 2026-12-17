@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from mcap.reader import make_reader
@@ -13,7 +14,16 @@ from rich.table import Table
 
 console = Console()
 
-_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_FRACTION = re.compile(r"\.(\d+)")
+
+
+def _for_fromisoformat(s: str) -> str:
+    """Rewrite the ISO-8601 forms Python 3.10 rejects: a trailing Z, and fractions that
+    aren't 3 or 6 digits (cut or padded to 6, as Python 3.11 does)."""
+    if s[-1:] in ("Z", "z"):
+        s = s[:-1] + "+00:00"
+    return _FRACTION.sub(lambda m: "." + (m.group(1) + "000000")[:6], s, count=1)
 
 
 def parse_time(s: str) -> int:
@@ -29,7 +39,7 @@ def parse_time(s: str) -> int:
     except ValueError:
         pass
     try:
-        dt = datetime.fromisoformat(s)
+        dt = datetime.fromisoformat(_for_fromisoformat(s))
     except ValueError:
         raise ValueError(
             f"Cannot parse time {s!r}: use ns-since-epoch integer or ISO-8601 UTC "

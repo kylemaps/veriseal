@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tracemalloc
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -20,7 +20,7 @@ from veriseal.signing import verify
 # Fixed 32-byte seed: deterministic key for all seal tests.
 _SEED = bytes(range(32))
 _FIXED_KEY = Ed25519PrivateKey.from_private_bytes(_SEED)
-_FIXED_TIME = datetime(2026, 6, 24, 12, 0, 0, tzinfo=UTC)
+_FIXED_TIME = datetime(2026, 6, 24, 12, 0, 0, tzinfo=timezone.utc)
 
 
 def _build(sample_mcap: Path) -> dict:

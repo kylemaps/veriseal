@@ -27,15 +27,16 @@ If time runs short, steps 4, 5 and 7 matter most.
 
 ## 1. Set up (15 minutes, once per computer)
 
-ROS 2 Humble comes with Python 3.10, and veriseal needs 3.11 or newer. `uv` installs a separate
-Python for veriseal without touching the system one:
+veriseal needs Python 3.10 or newer, which every ROS 2 release from Humble on already has. It
+goes in its own virtual environment, so the system Python is left alone:
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh     # then open a new terminal
+sudo apt install -y git python3-venv
 git clone https://github.com/kylemaps/veriseal.git
 cd veriseal
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e ".[ros1]"
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -e ".[ros1]"
 mkdir -p ~/veriseal-results
 ```
 
@@ -44,7 +45,7 @@ below runs from the `veriseal` folder and calls `.venv/bin/python` directly, so 
 to activate. Steps that use ROS say so: source it first in that terminal. The commands below say
 `humble`; if the robot runs another ROS 2 release, such as Jazzy, use its name instead.
 
-This step needs the internet once, for `uv`, Python 3.12 and the packages. Nothing after it
+This step needs the internet once, for the packages. Nothing after it
 does, apart from reaching the witness on the lab network.
 
 ## 2. Facts about the robot (5 minutes, once per computer)

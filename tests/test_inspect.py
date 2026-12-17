@@ -21,9 +21,9 @@ def test_parse_time_iso8601_utc():
     ns = parse_time("2026-06-24T12:00:00Z")
     assert ns > 0
     # Reconstruct and compare year/month/day to verify round-trip.
-    from datetime import UTC, datetime, timedelta
+    from datetime import datetime, timedelta, timezone
 
-    epoch = datetime(1970, 1, 1, tzinfo=UTC)
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
     dt = epoch + timedelta(seconds=ns // 1_000_000_000, microseconds=(ns % 1_000_000_000) // 1000)
     assert (dt.year, dt.month, dt.day) == (2026, 6, 24)
     assert (dt.hour, dt.minute, dt.second) == (12, 0, 0)
@@ -41,6 +41,19 @@ def test_parse_time_iso8601_microseconds():
     base = parse_time("2026-06-24T12:00:00Z")
     with_us = parse_time("2026-06-24T12:00:00.000001Z")
     assert with_us - base == 1_000
+
+
+def test_parse_time_fractions_any_length():
+    """Fractions of 1-5 or 7+ digits work on every supported Python (3.10 accepts only 3 or 6)."""
+    base = parse_time("2026-06-24T12:00:00Z")
+    assert parse_time("2026-06-24T12:00:00.5Z") - base == 500_000_000
+    assert parse_time("2026-06-24T12:00:00.25+00:00") - base == 250_000_000
+    # Beyond microseconds is cut, as Python 3.11's own parser does.
+    assert parse_time("2026-06-24T12:00:00.123456789Z") - base == 123_456_000
+
+
+def test_parse_time_lowercase_z():
+    assert parse_time("2026-06-24T12:00:00z") == parse_time("2026-06-24T12:00:00Z")
 
 
 def test_parse_time_invalid():

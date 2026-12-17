@@ -7,6 +7,7 @@
 - Streaming seal: each start record names the previous segment's last head in `prev_segment` (64 zeros for segment 0), and the verifier checks it, so a restart can't be prepared in advance. Seals made with 0.2.0 do not verify. `conformance/stream/` is rebuilt.
 - The witness keeps the first start record for each task, executor and segment, and refuses and keeps a different one as a conflict. A head older than the newest one is still refused, but kept and counted as witnessed.
 - `veriseal stream seal` makes the recorder's file durable before signing each head, and reports the syncs in `stats.json`. Without `--task`, each run gets its own task id.
+- Python 3.10 is supported, so veriseal installs on the system Python of ROS 2 Humble (Ubuntu 22.04) without a second interpreter. CI tests 3.10 to 3.13. `bench/RUNS.md` and the replay image use the system Python.
 
 ### Fixed
 

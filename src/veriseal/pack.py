@@ -22,7 +22,7 @@ import json
 import tempfile
 import zipfile
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from importlib.resources import files as _resource_files
 from pathlib import Path
 
@@ -75,7 +75,7 @@ def _iso(dt: datetime) -> str:
 
 
 def _ns_to_iso(ns: int) -> str:
-    return _iso(datetime.fromtimestamp(ns / 1_000_000_000, tz=UTC))
+    return _iso(datetime.fromtimestamp(ns / 1_000_000_000, tz=timezone.utc))
 
 
 def _topic_counts(manifest: dict) -> list[tuple[str, int]]:
@@ -364,7 +364,7 @@ def build_pack(
     """
     manifest = json.loads(seal_path.read_bytes())
     result = run_verification(mcap_path, manifest, pubkey_path, check_bitcoin=check_bitcoin)
-    generated_at = datetime.now(UTC)
+    generated_at = datetime.now(timezone.utc)
 
     if as_zip:
         zip_path = out if out.suffix.lower() == ".zip" else out.parent / (out.name + ".zip")

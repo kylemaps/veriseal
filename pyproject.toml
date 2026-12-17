@@ -10,15 +10,17 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Kyle Mapue", email = "kyle@mapuekyle.com" }]
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 keywords = ["mcap", "ros", "rosbag", "robotics", "tamper-evident", "integrity", "ed25519", "opentimestamps", "provenance"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Legal Industry",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering",
     "Topic :: Security :: Cryptography",
     "Operating System :: OS Independent",
@@ -88,6 +90,8 @@ dev = [
     # markdown fences) in a minor bump, which turned CI red on unrelated docs
     # commits. Bump this deliberately, after running `ruff format .` locally.
     "ruff>=0.16.5,<0.17",
+    # tests/test_pack.py reads pyproject.toml; tomllib is only in the standard library from 3.11.
+    "tomli>=2; python_version < '3.11'",
 ]
 
 [tool.ruff]
