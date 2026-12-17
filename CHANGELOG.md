@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (unreleased)
 
 ### Changed
 
@@ -23,6 +23,10 @@
 - The README is shorter: a five-step quickstart, what a seal proves, exit codes and a stability policy. Signer keys, Bitcoin timestamps, `inspect`, `pack`, ROS 1 bags and the two install-free verifiers moved to `docs/usage.md`, and the streaming seal to `docs/streaming.md`.
 - `CODE_OF_CONDUCT.md`, issue and pull request templates, and monthly Dependabot updates.
 - `demo/tamper.py INPUT OUTPUT` tampers with any log, not just the bundled sample.
+
+### Release
+
+- A tag such as `v0.3.0` builds the package, records signed build provenance for the files (check it with `gh attestation verify FILE --repo kylemaps/veriseal`), and opens a draft GitHub release. Publishing to PyPI is a separate manual step.
 
 ## 0.2.0 (2026-11-11)
 
