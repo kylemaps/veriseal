@@ -1,6 +1,9 @@
-"""Tamper demo/sample.mcap by flipping byte 0 of the first /pose payload.
+"""Tamper with a log by flipping byte 0 of its first /pose payload.
 
-Usage: python demo/tamper.py [output_path]
+Usage: python demo/tamper.py [INPUT] OUTPUT
+INPUT defaults to demo/sample.mcap. MCAP stores messages in compressed chunks, so the
+script decodes each message, changes one, and writes a new file; flipping a raw byte of
+the file would usually just break decompression.
 """
 
 from __future__ import annotations
@@ -11,8 +14,9 @@ from pathlib import Path
 from mcap.reader import make_reader
 from mcap.writer import Writer
 
-SRC = Path("demo/sample.mcap")
-DST = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("demo/tampered.mcap")
+_ARGS = sys.argv[1:]
+SRC = Path(_ARGS[0]) if len(_ARGS) == 2 else Path("demo/sample.mcap")
+DST = Path(_ARGS[-1]) if _ARGS else Path("demo/tampered.mcap")
 
 
 def main() -> None:

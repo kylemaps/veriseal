@@ -1,0 +1,24 @@
+# Monthly update pull requests, grouped per ecosystem so they arrive as one PR each.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /veriseal-panel
+    schedule:
+      interval: monthly
+    groups:
+      panel:
+        patterns: ["*"]

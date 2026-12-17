@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        A log that was changed and still verifies, or verifiers that disagree, is a security
+        problem: report it privately instead (Security tab, then "Report a vulnerability").
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran, what you expected, and what you got. Paste the output.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: >
+        Steps, ideally with a small synthetic log (`python demo/make_sample.py log.mcap` makes one).
+        Don't attach recordings from a real robot.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: veriseal version
+      description: Output of `veriseal --version`, and how you installed it.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Python version, and ROS 2 release if any.

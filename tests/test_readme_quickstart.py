@@ -72,8 +72,8 @@ def _assert_documented(output: str, documented: list[str], command: str) -> None
 
 def test_quickstart_parses_into_the_documented_commands() -> None:
     commands = [c.split()[1] if c.startswith("veriseal") else c.split()[0] for c, _ in _steps()]
-    assert commands[:4] == ["keygen", "seal", "seal", "verify"]
-    assert "python" in commands and commands[-1] == "anchor"
+    assert commands[:4] == ["keygen", "seal", "verify", "verify"]
+    assert "python" in commands and commands[-1] == "verify"
 
 
 def test_readme_quickstart_runs_as_documented(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -88,6 +88,12 @@ def test_readme_quickstart_runs_as_documented(tmp_path: Path, monkeypatch: pytes
         if command.startswith("python -c"):
             code = command.split('"', 1)[1].rsplit('"', 1)[0]
             subprocess.run([sys.executable, "-c", code], cwd=tmp_path, check=True)
+            continue
+        if command.startswith("python demo/"):
+            script, *script_args = shlex.split(command)[1:]
+            subprocess.run(
+                [sys.executable, str(REPO / script), *script_args], cwd=tmp_path, check=True
+            )
             continue
         args = shlex.split(command, comments=True)
         assert args[0] == "veriseal", command
@@ -105,3 +111,30 @@ def test_readme_quickstart_runs_as_documented(tmp_path: Path, monkeypatch: pytes
             f"`{command}` -> {result.exit_code}\n{result.output}"
         )
         _assert_documented(result.output, documented, command)
+
+
+def _usage_block(heading: str) -> list[str]:
+    text = (REPO / "docs" / "usage.md").read_text(encoding="utf-8")
+    section = text.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+    return section.split("```bash\n", 1)[1].split("\n```", 1)[0].splitlines()
+
+
+@pytest.mark.parametrize("heading", ["Inspecting an incident window", "Evidence pack"])
+def test_usage_examples_run_as_written(
+    heading: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """docs/usage.md's inspect and pack examples run against a freshly sealed sample."""
+    spec = importlib.util.spec_from_file_location("make_sample", REPO / "demo" / "make_sample.py")
+    make_sample = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(make_sample)
+    make_sample.write_sample(tmp_path / "log.mcap")
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    key = ["--key", "signer.key.pem", "--no-anchor", "--out", "log.seal.json"]
+    assert runner.invoke(app, ["keygen", "--out", "signer.key.pem"]).exit_code == 0
+    assert runner.invoke(app, ["seal", "log.mcap", *key]).exit_code == 0
+    for line in _usage_block(heading):
+        args = shlex.split(line, comments=True)
+        assert args[0] == "veriseal", line
+        result = runner.invoke(app, args[1:])
+        assert result.exit_code == 0, f"`{line}` -> {result.exit_code}\n{result.output}"
