@@ -65,7 +65,7 @@ veriseal verify log.mcap log.seal.json --pubkey signer.pub.pem --require-anchor
 
 ## Inspecting an incident window
 
-Print the messages in a time window (ISO-8601 or nanoseconds since epoch), or export them as a new MCAP that opens in Foxglove Studio:
+Print the messages in a time window (ISO-8601 or nanoseconds since epoch) and write them to a new MCAP that opens in Foxglove Studio. The file is `<name>.incident.mcap` unless you pass `--out`:
 
 ```bash
 veriseal inspect log.mcap --from 2025-06-16T00:00:01Z --to 2025-06-16T00:00:04Z --topic /pose

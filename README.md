@@ -97,14 +97,14 @@ Scripts that only care about integrity of their own seals can pass `--allow-unpi
 
 ## Stability
 
-- **Seal format v1** (`.seal.json`, [SPEC-manifest.md](https://github.com/kylemaps/veriseal/blob/main/SPEC-manifest.md)) is stable. Seals from earlier releases still verify; the conformance test files were made with 0.1.1 and are checked on every change. A change to how seals verify would get a new `schema_version`.
+- **Seal format v1** (`.seal.json`, [SPEC-manifest.md](https://github.com/kylemaps/veriseal/blob/main/SPEC-manifest.md)) is stable. Seals from earlier releases still verify; the conformance test files date from 0.1 and are checked on every change. A change to how seals verify would get a new `schema_version`.
 - **Command line:** command names, options and exit codes are the supported interface. Before 1.0 they can change in a minor release, and every such change is listed under "Breaking" in the [CHANGELOG](https://github.com/kylemaps/veriseal/blob/main/CHANGELOG.md).
 - **Streaming seal** (`veriseal stream`, [SPEC-stream.md](https://github.com/kylemaps/veriseal/blob/main/SPEC-stream.md)) is experimental. Its format can change in any release, and older streaming seals may stop verifying.
 - **Python API:** `veriseal.seal.seal` and `veriseal.verify.run_verification` can be used from code, but they aren't a stable interface before 1.0.
 
 ## How it works
 
-1. Each message is domain-separated and hashed with SHA-256: `SHA-256(b"\x00" + b"veriseal-leaf-v1\x00" + len(topic) + topic + log_time + payload)`.
+1. Each message is domain-separated and hashed with SHA-256: `SHA-256(b"\x00" + b"veriseal-leaf-v1\x00" + len(topic) + topic + log_time + payload)`, with the length as a big-endian uint32 and the log time as a big-endian uint64.
 2. The leaf hashes are sorted by `(log_time, topic, leaf_hash)` and combined into a Merkle root with the [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) Merkle Tree Hash algorithm. Changing any message's topic, log time or payload changes the root, and the leaf diff pinpoints the affected (topic, log_time) group. Edits outside message content (schemas, attachments, metadata, file layout) leave the root unchanged; only the whole-file SHA-256 (`source.sha256`) catches those, and `verify` checks it too. Both must pass for INTACT, so an MCAP rewritten losslessly with identical messages verifies TAMPERED with only a file-digest mismatch and no MODIFIED, ADDED or REMOVED lines.
 3. The manifest (root, all leaves and metadata) is serialized as canonical JSON and signed with Ed25519. The signer's public key is embedded in the manifest.
 4. The signed manifest is hashed with SHA-256 and submitted to the public [OpenTimestamps](https://opentimestamps.org) calendars. A Bitcoin block later commits to it. Checked against that block's header, this shows the manifest existed no later than the block, with no trust in the calendars or the sealer. `verify --check-bitcoin` performs that check ([details](https://github.com/kylemaps/veriseal/blob/main/docs/usage.md#opentimestamps-and-bitcoin)).
