@@ -9,7 +9,7 @@ description = "Tamper-evident, independently verifiable seals and incident packa
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{ name = "Kyle Mapue", email = "kyle@mapuekyle.com" }]
+authors = [{ name = "Kyle Mapue" }]
 requires-python = ">=3.10"
 keywords = ["mcap", "ros", "rosbag", "robotics", "tamper-evident", "integrity", "ed25519", "opentimestamps", "provenance"]
 classifiers = [
