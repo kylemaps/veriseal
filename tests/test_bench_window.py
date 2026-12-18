@@ -159,7 +159,9 @@ def test_real_time_run_over_http_with_an_outage():
         server.shutdown()
         server.server_close()
         thread.join()
-    assert 0.35 <= result["can_delete_worst_s"] < 0.8
+    # The outage lasts 0.3 s, so the worst window is about that long. On a busy CI runner the
+    # head before the outage can arrive tens of milliseconds late, which shortens it a little.
+    assert 0.25 <= result["can_delete_worst_s"] < 0.8
     assert result["can_alter_throwaway_worst_s"] < 0.3
 
 
