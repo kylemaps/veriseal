@@ -5,6 +5,9 @@ takes and what file it leaves. Every results file goes in one folder, which is p
 end. None of the files hold anything from inside the logs: only counts, times, energy, sizes and a
 description of each computer.
 
+The steps assume a common layout: an Intel NUC as the robot's main computer, a Raspberry Pi beside
+it, and a separate lab PC for the witness. Use your own machines where they differ.
+
 **Safety first.** Step 4 replays a recorded task, motion commands included. The script keeps the
 replay on its own ROS domain, on the NUC only, so it can't reach the robot's nodes. Keep the
 motors off during that step all the same.
@@ -40,8 +43,8 @@ python3 -m venv .venv
 mkdir -p ~/veriseal-results
 ```
 
-Check it worked: `.venv/bin/python -m veriseal.tail --help` prints a usage line. Every command
-below runs from the `veriseal` folder and calls `.venv/bin/python` directly, so there is nothing
+Check it worked: `.venv/bin/veriseal --version` prints the version. Every command below runs
+from the `veriseal` folder and calls the programs in `.venv/bin/` directly, so there is nothing
 to activate. Steps that use ROS say so: source it first in that terminal. The commands below say
 `humble`; if the robot runs another ROS 2 release, such as Jazzy, use its name instead.
 
@@ -74,7 +77,7 @@ a receipt for it. Run it on a lab PC that is not on the robot, set up as in step
 
 ```bash
 .venv/bin/veriseal keygen --out witness.key.pem --pub witness.pub.pem
-.venv/bin/python -m veriseal.witness --key witness.key.pem --store ~/witness.jsonl \
+.venv/bin/veriseal stream witness --key witness.key.pem --store ~/witness.jsonl \
     --host 0.0.0.0 --port 8787
 ```
 
@@ -221,7 +224,7 @@ For `power-sealing`, do the same with a new folder name (`/tmp/usual-b`), and st
 on it in a third terminal:
 
 ```bash
-.venv/bin/python -m veriseal.tail seal /tmp/usual-b/usual-b_0.mcap --out-dir /tmp/usual-b-sealed
+.venv/bin/veriseal stream seal /tmp/usual-b/usual-b_0.mcap --out-dir /tmp/usual-b-sealed
 ```
 
 ## Packing the results
@@ -230,12 +233,13 @@ on it in a third terminal:
 tar czf ~/veriseal-results.tar.gz -C ~ veriseal-results
 ```
 
-`veriseal-results.tar.gz` holds everything the analysis needs.
+`veriseal-results.tar.gz` holds every result.
 
 ## If something goes wrong
 
 - `ros2: command not found`: source ROS in that terminal.
-- `No module named veriseal`: run from the `veriseal` folder with `.venv/bin/python`.
+- `No module named veriseal` or `veriseal: command not found`: run from the `veriseal` folder,
+  with the programs in `.venv/bin/`.
 - "Energy from: nothing found" on the NUC: run the `chmod` line from step 4; it resets at
   every boot.
 - The sealer warns that messages "reached the sealer after their epoch had closed": the

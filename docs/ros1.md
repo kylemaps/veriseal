@@ -14,7 +14,7 @@ The bag's messages are hashed as the same `(topic, log_time, payload)` leaves ve
 for MCAP, so `seal`, `verify`, and `pack` all work identically; the manifest records
 `"source": { "format": "rosbag1", ... }`. Tamper detection locates the changed message just
 as it does for MCAP. (`veriseal inspect`, which exports a time window as a new MCAP, is
-MCAP-only for now, so convert the bag first if you need it.)
+MCAP-only, so convert the bag first if you need it.)
 
 You can still convert to MCAP first (below), for example to get a single MCAP file to open
 in Foxglove, but sealing doesn't require it.
@@ -28,15 +28,7 @@ pip install rosbags
 rosbags-convert --src sample.bag --dst sample.mcap --dst-storage mcap
 ```
 
-`rosbags-convert` with `--dst-storage mcap` writes a bag directory (`sample.mcap/metadata.yaml`
-and `sample.mcap/sample.mcap.mcap`) instead of a single file, following the ROS 2 bag-directory
-convention. Pull the inner `.mcap` file out if you want a flat file:
-
-```bash
-mv sample.mcap/sample.mcap.mcap ./sample_flat.mcap
-rm -rf sample.mcap
-mv sample_flat.mcap sample.mcap
-```
+`rosbags-convert` writes a ROS 2 bag folder; the MCAP file is inside it (`sample.mcap/sample.mcap.mcap`).
 
 Option B: the [`mcap` CLI](https://github.com/foxglove/mcap/tree/main/go/cli/mcap) (Go binary).
 
@@ -62,15 +54,6 @@ veriseal verify sample.tampered.mcap sample.seal.json --pubkey signer.pub.pem
 #   Merkle root mismatch
 #   MODIFIED  topic='/status' log_time=1700000000200000000
 ```
-
-## Versions verified against
-
-| Tool | Version |
-|---|---|
-| Python | 3.13.5 |
-| `rosbags` | 0.11.3 |
-| `mcap` (Python lib, used by veriseal) | 1.4.0 |
-| veriseal | 0.1.x |
 
 ## Caveats
 

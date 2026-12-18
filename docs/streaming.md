@@ -2,7 +2,7 @@
 
 `veriseal seal` signs a finished log, so everything before that moment rests on the computer staying honest until then. The streaming seal signs while the log is being recorded: once per second it signs a head with a key that is then erased, and it can send each head to a witness on another machine. Someone who takes over the recorder later cannot re-sign the earlier seconds.
 
-The format is a draft and can change in any release. Seals made with 0.2.0 do not verify with later versions.
+The format is a draft and can change in any release.
 
 ```bash
 # on another machine: keep each head and sign a receipt for it

@@ -220,7 +220,7 @@ Before the start hash is published, both windows cover the whole recording. `ben
 
 ## 10. Files written by the reference recorder (informative)
 
-`python -m veriseal.tail seal LOG --out-dir DIR` writes:
+`veriseal stream seal LOG --out-dir DIR` writes:
 
 | File | Content |
 |---|---|
@@ -231,7 +231,7 @@ Before the start hash is published, both windows cover the whole recording. `ben
 | `stats.json` | Counts and delays of the run, including how many times the log file was synced before a head. Not part of the seal |
 | `deliveries.jsonl` | One line per head closed and per attempt to send one. Not part of the seal |
 
-`python -m veriseal.tail verify LOG --out-dir DIR` exits `0` for OK, `2` for LATE and `1` for FAILED. It trusts the identity key and start record found in `DIR`. A real check takes both from where they were published.
+`veriseal stream verify LOG --out-dir DIR` exits `0` for OK, `2` for LATE and `1` for FAILED. It trusts the identity key and start record found in `DIR`. A real check takes both from where they were published.
 
 ## 11. Not yet specified
 

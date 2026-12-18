@@ -12,6 +12,7 @@ verifiers that need no install.
 - [ROS 1 bags and other formats](#ros-1-bags-and-other-formats)
 - [Web verifier](#web-verifier)
 - [Foxglove panel](#foxglove-panel)
+- [Verdicts in each verifier](#verdicts-in-each-verifier)
 
 ## Signer keys
 
@@ -75,7 +76,7 @@ The window export is MCAP only.
 
 ## Evidence pack
 
-`veriseal pack` builds an evidence package to keep with an already-sealed log. It holds the manifest, a plain-English verification report, the OpenTimestamps proof if there is one (with its state: pending, calendar-attested, or verified against Bitcoin when you pass `--check-bitcoin`), an offline copy of the [web verifier](#web-verifier) and a cover sheet that says what the seal proves and what it does not. The log itself is not copied in, so keep the two together. The report comes from the same verification code as `veriseal verify`, so it cannot drift from what the CLI says.
+`veriseal pack` builds an evidence package to keep with an already-sealed log. It holds the manifest, a plain-English verification report, the OpenTimestamps proof if there is one (with its state: pending, calendar-attested, or verified against Bitcoin when you pass `--check-bitcoin`), an offline copy of the [web verifier](#web-verifier) and a cover sheet that says what the seal proves and what it does not. The log itself is not copied in, so keep the two together. The report comes from the same verification code as `veriseal verify`.
 
 ```bash
 veriseal pack log.mcap log.seal.json --out incident-pack/        # a directory
@@ -86,18 +87,27 @@ The pack makes a log's integrity independently checkable, which helps with discl
 
 ## Auto-sealing every recording
 
-Add one step to your ROS 2 recording workflow so every log is sealed the moment it finishes: generate a signer key once with `veriseal keygen`, then run `veriseal seal` on the recorder's exit (a post-record one-liner, or an `OnProcessExit` handler in a launch file). Copy-paste snippets: [auto-seal.md](auto-seal.md).
-
-To see what sealing costs on the robot's own computer (time, memory, and energy where it has a power sensor), run [`bench/measure.py`](../bench/README.md) on a few of its recordings.
+To seal each recording as soon as it finishes, run `veriseal seal` with one persistent key when the recorder exits. [auto-seal.md](auto-seal.md) has a shell function and a launch-file example.
 
 ## ROS 1 bags and other formats
 
-veriseal hashes `(topic, log_time, payload)` message triples, which aren't MCAP-specific. It seals MCAP natively and ROS 1 `.bag` files directly via the optional `rosbags` reader (pure Python, no ROS install): install the `ros1` extra (`pip install "veriseal[ros1] @ git+https://github.com/kylemaps/veriseal"` until veriseal is on PyPI), then `veriseal seal drive.bag ...`. `seal`, `verify`, and `pack` work the same across formats (the manifest records `source.format`); `inspect`'s window export is MCAP-only. See [ros1.md](ros1.md).
+veriseal hashes `(topic, log_time, payload)` message triples, which aren't MCAP-specific. It seals MCAP natively and ROS 1 `.bag` files directly via the optional `rosbags` reader (pure Python, no ROS install): install the `ros1` extra (see [ros1.md](ros1.md)), then `veriseal seal drive.bag ...`. `seal`, `verify`, and `pack` work the same across formats (the manifest records `source.format`); `inspect`'s window export is MCAP-only. See [ros1.md](ros1.md).
 
 ## Web verifier
 
-[`web/verify.html`](../web/verify.html) lets someone who trusts neither the operator nor veriseal check a seal. It is a single page: drop in an `.mcap` and its `.seal.json`, and it recomputes the Ed25519 signature, the RFC 6962 Merkle root and the SHA-256 file digest in the browser (WebCrypto; the page makes no network calls and uploads nothing). For a green VERIFIED you also paste the signer's public key, obtained out-of-band, and the page pins it. Without a pinned key the result stays amber, because the embedded key alone says nothing about who signed. Open the file locally or host it on any static server, and an insurer or investigator can check a sealed log without installing anything.
+[`web/verify.html`](../web/verify.html) lets someone who trusts neither the operator nor veriseal check a seal. It is a single page: drop in an `.mcap` and its `.seal.json`, and it recomputes the Ed25519 signature, the RFC 6962 Merkle root and the SHA-256 file digest in the browser (WebCrypto; the page makes no network calls and uploads nothing). For a green VERIFIED you also paste the signer's public key, obtained out-of-band, and the page pins it. Without a pinned key the result stays amber, because the embedded key alone says nothing about who signed. Open the file locally or host it on any static server; nothing needs installing.
 
 ## Foxglove panel
 
 [`veriseal-panel/`](../veriseal-panel) is a [Foxglove Studio](https://foxglove.dev) extension that checks a seal without leaving Foxglove. Open a log and load its `.seal.json`; the panel checks the signature and Merkle root against the signer's Ed25519 key and shows a badge: SIGNER VERIFIED (when you pin the signer's key), AUTHENTICITY NOT ESTABLISHED (signature and Merkle root valid, no key pinned), MANIFEST INVALID, or CANNOT CHECK if the seal file can't be read. A panel only sees decoded messages, never the raw file bytes, so whole-file integrity stays with the CLI and the web verifier. The panel's verification core uses the same logic as the web verifier and is tested against the Python reference.
+
+## Verdicts in each verifier
+
+| Situation | `veriseal verify` | Web verifier | Foxglove panel |
+|---|---|---|---|
+| Unchanged, signed by the pinned key | INTACT, exit 0 | VERIFIED | SIGNER VERIFIED |
+| Unchanged, no key pinned | INTACT (signer not pinned), exit 3 | AUTHENTICITY NOT ESTABLISHED | AUTHENTICITY NOT ESTABLISHED |
+| Signed by a different key than the pinned one | TAMPERED (signer key mismatch), exit 1 | SIGNER MISMATCH | MANIFEST INVALID |
+| Seal file edited | TAMPERED, exit 1 | TAMPERED | MANIFEST INVALID |
+| Log changed, seal file untouched | TAMPERED, exit 1 | TAMPERED | not detected: the panel never sees the file's bytes |
+| Seal file unreadable | Error, exit 2 | Not a valid seal | CANNOT CHECK |

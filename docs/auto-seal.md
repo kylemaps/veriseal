@@ -1,7 +1,7 @@
 # Auto-sealing every recording
 
-Add one step to your recording workflow and every log is sealed the moment it finishes.
-The pattern is always the same: record, then run `veriseal seal` with a persistent signer key.
+To seal every recording as soon as it finishes, run `veriseal seal` after the recorder, with
+one persistent signer key.
 
 ## 1. Make a signer key once
 
@@ -94,5 +94,3 @@ exits 3 instead of 0.
   its Bitcoin attestation.
 - `veriseal seal` works the same on a ROS 1 `.bag` once the `ros1` extra is installed; see
   [ros1.md](ros1.md).
-- A seal proves the log is unchanged since sealing and was signed by your key. It does not prove
-  the log's contents are true; see [what a seal proves](../README.md#what-a-seal-proves).

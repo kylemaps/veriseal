@@ -36,9 +36,8 @@ python bench/measure.py /path/to/log.mcap /path/to/other.bag --runs 5 --battery-
 ```
 
 - Give `.mcap` files, ROS 1 `.bag` files, or ROS 2 bag folders recorded with `--storage mcap`.
-- `--battery-wh` is your robot's battery capacity (720 is a Husarion Panther's standard battery,
-  so change it to match yours); with it, the results also give sealing's share of the battery per
-  hour of recording.
+- `--battery-wh` is your robot's battery capacity in watt-hours; with it, the results also give
+  sealing's share of the battery per hour of recording.
 - On an Intel computer such as a NUC, the energy counter is readable only by root. Run the
   script with the environment's own Python, `sudo .venv/bin/python bench/measure.py ...`,
   because a plain `sudo python` skips the environment.
@@ -77,7 +76,7 @@ python bench/attacks.py --log task.mcap --out attacks.json
 
 `bench/chain_baseline.py` is a cost baseline: a keyed hash chain per topic with a signed checkpoint per topic per interval, the checkpoint structure of Black Block Recorder (White et al., IEEE RA-L 2019), written from the paper's description. `bench/measure.py --stream 60,10,1 --chain-baseline` times it beside the streaming seal on the same logs.
 
-`bench/memory_dump.py` checks whether erased epoch keys are still in the recorder's memory. A child process closes 20 epochs, then the script reads the child's memory and counts the erased seeds and private keys it can still find. It runs on Linux (the NUC and the Pi) and Windows, needs no `sudo`, and reads nothing from any log:
+`bench/memory_dump.py` checks whether erased epoch keys are still in the recorder's memory. A child process closes 20 epochs, then the script reads the child's memory and counts the erased seeds and private keys it can still find. It runs on Linux and Windows, needs no `sudo`, and reads nothing from any log:
 
 ```bash
 python bench/memory_dump.py --runs 10 --out memory.json

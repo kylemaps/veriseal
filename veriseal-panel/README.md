@@ -51,8 +51,8 @@ Check** panel.
 1. Add the **veriseal · Seal Check** panel to your layout.
 2. Open your sealed `.mcap` as usual.
 3. In the panel, choose the log's `.seal.json` manifest.
-4. Read the badge. To pin a signer you trust, compare the shown key fingerprint against the one
-   you hold out-of-band.
+4. To pin the signer, paste their public key, obtained out-of-band, into the key field.
+5. Read the badge.
 
 ## Publish
 

@@ -42,10 +42,10 @@ From ROS 2 Iron on, MCAP is the default. For development, see [CONTRIBUTING.md](
 This runs in a clone of the repo, which has the sample log and the tamper script (`git clone https://github.com/kylemaps/veriseal && cd veriseal`). `python demo/make_sample.py log.mcap` writes the 198-message sample used below. `tests/test_readme_quickstart.py` runs this block on every change: the commands, exit codes and Merkle roots are exact, while file digests vary with the version of the mcap library.
 
 ```bash
-# Make a signer key, and the public key to share for pinning
+# Make a demo signer key and its public key (where to keep a real one: docs/usage.md)
 veriseal keygen --out signer.key.pem --pub signer.pub.pem
 
-# Seal a log (also timestamps it in Bitcoin through OpenTimestamps; --no-anchor stays offline)
+# Seal a log (also sends it to OpenTimestamps for a Bitcoin timestamp; --no-anchor stays offline)
 veriseal seal log.mcap --key signer.key.pem --out log.seal.json
 
 # Verify, pinning the signer's key
@@ -86,7 +86,7 @@ A seal can't make a log true: data that was false when it was recorded stays fal
 | `2` | Error: unreadable log, manifest or key file |
 | `3` | INTACT, but no key was pinned. The key inside the manifest was trusted, so a re-seal by anyone with any key would also pass |
 
-Scripts that only care about integrity of their own seals can pass `--allow-unpinned` to turn `3` into `0`. `veriseal pack` exits `0` or `1`; its report says whether the key was pinned.
+Scripts that only care about integrity of their own seals can pass `--allow-unpinned` to turn `3` into `0`. `veriseal pack` exits `0` or `1`; its report says whether the key was pinned. `veriseal stream verify` uses its own codes: `0` OK, `1` FAILED, `2` LATE (it matches, but some messages were sealed late).
 
 ## Documentation
 
@@ -113,10 +113,7 @@ The `.seal.json` format is fully documented in [SPEC-manifest.md](https://github
 
 ## Roadmap
 
-- **0.1:** seal, verify, inspect and pack for MCAP and ROS 1 bags; OpenTimestamps anchor with a check against Bitcoin; independent web verifier; Foxglove panel
-- **0.2:** experimental streaming seal: heads signed while recording with one-time keys, a witness, a draft spec and test files
-- **0.3:** Python 3.10 (ROS 2 Humble's system Python); streaming seal hardened against power loss and restarts; canonical JSON specified rule by rule
-- **Next:** settle the streaming format against measurements on robot hardware; publish to PyPI; smaller seal files with per-message proofs; ROS 2 SQLite (`.db3`) input; RFC 3161 or Sigstore/Rekor timestamps
+Settle the streaming format against measurements on robot hardware, then publish to PyPI. After that: smaller seal files with per-message proofs, ROS 2 SQLite (`.db3`) input, and RFC 3161 or Sigstore/Rekor timestamps. What each release changed is in the [CHANGELOG](https://github.com/kylemaps/veriseal/blob/main/CHANGELOG.md).
 
 ## Contributing
 
