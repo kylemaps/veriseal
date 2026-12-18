@@ -1,7 +1,7 @@
 # Measuring veriseal on a robot
 
 `measure.py` measures what sealing a log costs on the computer it runs on. Run it on the robot's
-own computer, with logs the robot recorded, and send back the results file.
+own computer, with logs the robot recorded.
 
 ## What it measures
 
@@ -56,14 +56,14 @@ More scripts cover the checkpoint design. None needs a robot.
 `bench/window.py` works out how much of a log a hacked robot could still change or remove, for each export interval. To measure a real link, start a witness on another machine, then run the script in real time against it:
 
 ```bash
-python -m veriseal.witness --store witness.jsonl --host 0.0.0.0 --port 8787
+veriseal stream witness --store witness.jsonl --host 0.0.0.0 --port 8787
 python bench/window.py --url http://WITNESS:8787 --witness-pub witness.pub.pem --live \
     --task 600 --epoch 1 --export 1,10,60 --out window.json
 ```
 
 The witness prints its public key when it starts: save that as `witness.pub.pem`. It has no login, so keep it on a private network.
 
-A sealer that follows the recorder's file signs each head a little after its epoch ends. `--head-delay SECONDS` adds that delay to every window; take it from `head_delay` in the `stats.json` that `python -m veriseal.tail seal` writes. `bench/plot_window.py` draws one or more results as an SVG chart, with no extra packages:
+A sealer that follows the recorder's file signs each head a little after its epoch ends. `--head-delay SECONDS` adds that delay to every window; take it from `head_delay` in the `stats.json` that `veriseal stream seal` writes. `bench/plot_window.py` draws one or more results as an SVG chart, with no extra packages:
 
 ```bash
 python bench/plot_window.py window-wifi.json window-lte.json --out window.svg
@@ -83,7 +83,7 @@ python bench/attacks.py --log task.mcap --out attacks.json
 python bench/memory_dump.py --runs 10 --out memory.json
 ```
 
-`bench/tail_dry_run.py` tests the sealer that reads the recorder's file as it grows (`python -m veriseal.tail`). The script plays the recorder: it writes a recorded task into a new MCAP file in real time while the sealer runs, then verifies the file and reports how far behind the recorder the sealer ran. `--chunk-kib 0` writes the file without chunks:
+`bench/tail_dry_run.py` tests the sealer that reads the recorder's file as it grows (`veriseal stream seal`). The script plays the recorder: it writes a recorded task into a new MCAP file in real time while the sealer runs, then verifies the file and reports how far behind the recorder the sealer ran. `--chunk-kib 0` writes the file without chunks:
 
 ```bash
 python bench/tail_dry_run.py task.bag --chunk-kib 768 --out tail-768k.json
@@ -103,7 +103,7 @@ Each run leaves `work/runs/NAME/report.json`: the messages played, recorded and 
 
 ## On the robot: the live replay
 
-`bench/live_replay.py` is the same test on a computer with ROS 2 installed, the NUC in our case, and it measures energy as well. It replays a recorded task (a ROS 2 bag folder of MCAP files) through the real recorder in three setups that take turns: recording alone (A), recording and sealing (B), and recording, sealing and sending each head to a witness (C). Every run is measured over the same fixed time, so the differences in energy between setups are what sealing and sending cost:
+`bench/live_replay.py` is the same test on a computer with ROS 2 installed, such as the robot's Intel NUC, and it measures energy as well. It replays a recorded task (a ROS 2 bag folder of MCAP files) through the real recorder in three setups that take turns: recording alone (A), recording and sealing (B), and recording, sealing and sending each head to a witness (C). Every run is measured over the same fixed time, so the differences in energy between setups are what sealing and sending cost:
 
 ```bash
 source /opt/ros/humble/setup.bash

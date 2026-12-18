@@ -25,7 +25,7 @@ veriseal exists so that a changed log fails verification. Any of these is a secu
 
 ## Known limits
 
-These are part of the design, are described in the README under "What a seal proves", and are not vulnerabilities:
+These limits are part of the design, described in the README under "What a seal proves". They are not vulnerabilities:
 
 - A seal shows that a log is unchanged since it was sealed by a given key. It does not show that the log is true. A recorder that was already compromised can sign false data.
 - Verifying without `--pubkey` trusts the key inside the seal, so a log re-sealed with a new key passes. `verify` exits `3` in that case.

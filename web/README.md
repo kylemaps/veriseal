@@ -34,7 +34,7 @@ The JS in `verify.html` mirrors the Python reference implementation byte-for-byt
 
 | Browser (JS) | Python (`src/veriseal/`) |
 |---|---|
-| `canonicalize()` | `canonical.canonical_json` (sorted keys, no whitespace, UTF-8) |
+| `canonicalize()` | `canonical.canonical_json` (keys sorted by code point, no whitespace, UTF-8) |
 | `leaf` sort + `merkleRoot()` | `merkle.merkle_root` (RFC 6962, `0x00`/`0x01` domain separation) |
 | `verifySignature()` | `signing.verify` (Ed25519 over the manifest sans `signature`/`anchor`) |
 | `sha256(file)` | `mcap_io.file_digest` |

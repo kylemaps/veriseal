@@ -4,7 +4,7 @@ Bug reports, questions and pull requests are welcome. For anything larger than a
 
 Report security problems privately, as described in [SECURITY.md](SECURITY.md), not in a public issue. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
-Looking for somewhere to start? Issues labelled [good first issue](https://github.com/kylemaps/veriseal/labels/good%20first%20issue) are small and self-contained. Writing a verifier in another language is also welcome: [SPEC-manifest.md](SPEC-manifest.md) and the files in [`conformance/`](conformance) are meant to be enough.
+Writing a verifier in another language is welcome: [SPEC-manifest.md](SPEC-manifest.md) and the files in [`conformance/`](conformance) are meant to be enough.
 
 ## Set up
 

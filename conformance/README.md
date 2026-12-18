@@ -80,7 +80,7 @@ fixed timestamp.
 ```python
 SEED = bytes(range(32))  # 00 01 02 … 1f
 key = Ed25519PrivateKey.from_private_bytes(SEED)
-time = datetime(2026, 7, 20, 12, 0, 0, tzinfo=UTC)
+time = datetime(2026, 7, 20, 12, 0, 0, tzinfo=timezone.utc)
 ```
 
 > The seed is a test constant, published on purpose, following the convention of the
@@ -126,7 +126,7 @@ Passing them is not full conformance. They leave out:
   `veriseal-panel/test/fixtures/large-leaves.json` (1,237 leaves) and is not wired in
   here.
 - Astral-plane topic names in a whole seal. `parse-cases.json` pins code-point key order
-  above U+FFFF, and the panel test pins topic order in the Merkle tree, but no seal vector
+  above U+FFFF, and the panel and web verifier tests pin topic order in the Merkle tree, but no seal vector
   has such a topic.
 - Unknown schema versions. There is no vector for how a verifier should treat a
   `schema_version` it does not recognise, because the spec does not yet say.

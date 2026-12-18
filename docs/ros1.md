@@ -17,7 +17,7 @@ as it does for MCAP. (`veriseal inspect`, which exports a time window as a new M
 MCAP-only for now, so convert the bag first if you need it.)
 
 You can still convert to MCAP first (below), for example to get a single MCAP file to open
-in Foxglove, but sealing no longer requires it.
+in Foxglove, but sealing doesn't require it.
 
 ## Convert `.bag` to `.mcap` (optional)
 
@@ -52,7 +52,8 @@ veriseal verify sample.mcap sample.seal.json --pubkey signer.pub.pem
 # INTACT: signature valid, 10 messages, root 9a75174f...
 ```
 
-Tamper detection works the same as on a native MCAP log. Flip a byte in a copy and re-verify:
+Tamper detection works the same as on a native MCAP log. With one message changed, as in
+`conformance/sample_ros1.tampered.mcap`:
 
 ```bash
 veriseal verify sample.tampered.mcap sample.seal.json --pubkey signer.pub.pem

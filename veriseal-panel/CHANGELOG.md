@@ -12,6 +12,8 @@
   fraction or exponent, such as `1.7e18`, is rejected with the reason shown instead of being
   read as an integer, and so is a string that is not valid Unicode. The test cases are shared
   with the web verifier (`conformance/parse-cases.json`).
+- Object keys and topics are compared by Unicode code point, as the Python reference does, so a
+  seal with a key or topic above U+FFFF verifies in the panel too.
 
 ## 0.1.0
 

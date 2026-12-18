@@ -82,7 +82,7 @@ veriseal pack log.mcap log.seal.json --out incident-pack/        # a directory
 veriseal pack log.mcap log.seal.json --out incident-pack --zip    # a single .zip to hand off
 ```
 
-The pack is evidence infrastructure, not a compliance certificate: it supports disclosure obligations under things like the EU Product Liability Directive (2024/2853) or AI Act Article 73 by making a log's integrity independently checkable, but it never asserts the log's *contents* are true, and it never claims to satisfy any regulation on its own.
+The pack makes a log's integrity independently checkable, which helps with disclosure duties such as those in the EU Product Liability Directive (2024/2853) or Article 73 of the AI Act. It never asserts that the log's contents are true, and it doesn't satisfy any regulation by itself.
 
 ## Auto-sealing every recording
 

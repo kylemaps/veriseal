@@ -20,8 +20,8 @@ Python 3.10 or newer, which includes the system Python on ROS 2 Humble and later
 
 ```bash
 sudo apt install -y git python3-venv        # Ubuntu; skip if you have them
-python3 -m venv ~/.veriseal
-source ~/.veriseal/bin/activate             # again in each new terminal
+python3 -m venv ~/.venvs/veriseal
+source ~/.venvs/veriseal/bin/activate             # again in each new terminal
 pip install git+https://github.com/kylemaps/veriseal
 veriseal --version
 ```
@@ -71,13 +71,9 @@ veriseal verify tampered.mcap log.seal.json --pubkey signer.pub.pem
 
 ## What a seal proves
 
-A seal proves that this log matches a seal made by key K at time T. Anyone can check that independently, provided two things hold: the verifier knows and pins the signer's public key (`--pubkey`), and the anchor has been checked against Bitcoin (`--check-bitcoin`). Without `--pubkey`, a tampered log re-sealed with a fresh key still passes. Without a checked anchor, the time rests only on what the sealer (or the calendar) says.
+A seal proves that this log matches a seal made by key K at time T. Anyone can check that independently, provided two things hold: the verifier pins the signer's public key (`--pubkey`), and the anchor has been checked against Bitcoin (`--check-bitcoin`). Without `--pubkey`, a tampered log re-sealed with a fresh key still passes. Without a checked anchor, the time rests only on what the sealer (or the calendar) says.
 
-A seal does not prove that the log is a truthful record of what happened. It cannot undo data that was false when it was captured. Integrity ≠ veracity.
-
-Neutrality comes from sealing as early as possible, ideally at capture, and anchoring the manifest in a public append-only log, so that no single party, the custodian included, can backdate or alter it.
-
-> The Merkle root covers message content: each message's topic, log time and payload bytes. `source.sha256` is a separate byte-level check of the whole file, and both must pass for INTACT. A losslessly re-muxed MCAP with identical messages therefore verifies TAMPERED, but with only a source-digest mismatch: no Merkle mismatch and no MODIFIED/ADDED/REMOVED lines, which tells you the messages themselves are unchanged.
+A seal can't make a log true: data that was false when it was recorded stays false. Seal as early as possible, ideally while recording, so that nobody who handles the log afterwards, including whoever keeps it, can change or backdate it unnoticed.
 
 ## Exit codes
 
@@ -109,7 +105,7 @@ Scripts that only care about integrity of their own seals can pass `--allow-unpi
 ## How it works
 
 1. Each message is domain-separated and hashed with SHA-256: `SHA-256(b"\x00" + b"veriseal-leaf-v1\x00" + len(topic) + topic + log_time + payload)`.
-2. The leaf hashes are sorted by `(log_time, topic, leaf_hash)` and combined into a Merkle root with the [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) Merkle Tree Hash algorithm. Changing any message's topic, log time or payload changes the root, and the leaf diff pinpoints the affected (topic, log_time) group. Edits outside message content (schemas, attachments, metadata, file layout) leave the root unchanged; only the whole-file SHA-256 (`source.sha256`) catches those, and `verify` checks it too.
+2. The leaf hashes are sorted by `(log_time, topic, leaf_hash)` and combined into a Merkle root with the [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) Merkle Tree Hash algorithm. Changing any message's topic, log time or payload changes the root, and the leaf diff pinpoints the affected (topic, log_time) group. Edits outside message content (schemas, attachments, metadata, file layout) leave the root unchanged; only the whole-file SHA-256 (`source.sha256`) catches those, and `verify` checks it too. Both must pass for INTACT, so an MCAP rewritten losslessly with identical messages verifies TAMPERED with only a file-digest mismatch and no MODIFIED, ADDED or REMOVED lines.
 3. The manifest (root, all leaves and metadata) is serialized as canonical JSON and signed with Ed25519. The signer's public key is embedded in the manifest.
 4. The signed manifest is hashed with SHA-256 and submitted to the public [OpenTimestamps](https://opentimestamps.org) calendars. A Bitcoin block later commits to it. Checked against that block's header, this shows the manifest existed no later than the block, with no trust in the calendars or the sealer. `verify --check-bitcoin` performs that check ([details](https://github.com/kylemaps/veriseal/blob/main/docs/usage.md#opentimestamps-and-bitcoin)).
 

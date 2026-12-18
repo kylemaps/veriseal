@@ -18,6 +18,7 @@ The v1 seal format and the `seal`, `verify`, `inspect` and `pack` commands are u
 ### Fixed
 
 - A heads file whose last line was cut off by a power loss now reads as an interrupted segment instead of an error.
+- The package metadata no longer lists an email address that receives no mail.
 
 ### Security
 
@@ -27,7 +28,7 @@ The v1 seal format and the `seal`, `verify`, `inspect` and `pack` commands are u
 
 - `SPEC-manifest.md` §1 spells out canonical JSON rule by rule (escaping, key order, integers), so it can be implemented without Python. `conformance/parse-cases.json` gains a case for each rule.
 - The README is shorter: a five-step quickstart, what a seal proves, exit codes and a stability policy. Signer keys, Bitcoin timestamps, `inspect`, `pack`, ROS 1 bags and the two install-free verifiers moved to `docs/usage.md`, and the streaming seal to `docs/streaming.md`.
-- `CODE_OF_CONDUCT.md`, issue and pull request templates, and monthly Dependabot updates.
+- `CODE_OF_CONDUCT.md`, `CITATION.cff`, issue and pull request templates, and monthly Dependabot updates.
 - `demo/tamper.py INPUT OUTPUT` tampers with any log, not just the bundled sample.
 
 ### Release
