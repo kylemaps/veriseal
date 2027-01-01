@@ -29,9 +29,9 @@ dependencies = [
     # Upper caps guard against a future major that breaks the wire/API we rely on;
     # bump deliberately after testing against the new major.
     "mcap>=1.1.1,<2",
-    "cryptography>=42.0.0,<50",
+    "cryptography>=42.0.0,<52",
     "opentimestamps>=0.4.5,<0.5",
-    "typer>=0.12.0,<0.27",
+    "typer>=0.12.0,<0.30",
     "rich>=13.7.0,<16",
 ]
 
@@ -95,7 +95,7 @@ dev = [
     # Pin the minor: `ruff format` gained new behaviour (formatting Python inside
     # markdown fences) in a minor bump, which turned CI red on unrelated docs
     # commits. Bump this deliberately, after running `ruff format .` locally.
-    "ruff>=0.16.5,<0.17",
+    "ruff>=0.16.5,<0.18",
     # tests/test_pack.py reads pyproject.toml; tomllib is only in the standard library from 3.11.
     "tomli>=2; python_version < '3.11'",
 ]
